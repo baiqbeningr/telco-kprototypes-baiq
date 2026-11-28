@@ -1,25 +1,22 @@
 # Telco K-Prototypes | Baiq Bening Rahmadiani (5003241094)
-# Versi dikunci sama persis dengan lingkungan tempat notebook dan app.py diuji.
-# Penting: model di telco_kproto_artefak.joblib di-pickle dengan kmodes + scikit-learn,
-# jadi versi saat membuat artefak (notebook) dan saat memuatnya (Streamlit) harus sama.
-# Diuji pada Python 3.13; Python 3.12 juga didukung oleh semua paket di bawah.
+# Kompatibel untuk Python 3.11 - 3.13 (diuji pada Python 3.13 & Streamlit Cloud).
+# Catatan: telco_kproto_artefak.joblib menyimpan objek model kmodes + scikit-learn;
+# jalankan ulang notebook pada lingkungan yang sama bila memperbarui versi paket.
 
-# --- inti analisis & model ---
-numpy==2.5.3
-pandas==2.3.3
-scipy==1.18.1
-scikit-learn==1.9.1
+# --- Inti analisis & pemuatan artefak (wajib untuk Streamlit & Notebook) ---
+numpy>=2.0.0
+pandas>=2.2.0
+scipy>=1.13.0
+scikit-learn>=1.5.0
 kmodes==0.12.2
-lifelines==0.30.3
-joblib==1.6.0
+lifelines>=0.29.0
+joblib>=1.4.0
 
-# --- visualisasi ---
-plotly==7.2.0
-matplotlib==3.11.2
-seaborn==0.13.2
+# --- Visualisasi & aplikasi Streamlit ---
+plotly>=6.0.0
+streamlit>=1.50.0
 
-# --- aplikasi ---
-streamlit==1.67.0
-
-# --- khusus notebook (unduh dataset otomatis bila file lokal tidak ada) ---
-kagglehub==1.0.3
+# --- Khusus Notebook (opsional: boleh dikomentari saat deploy Streamlit Cloud agar build lebih cepat) ---
+matplotlib>=3.9.0
+seaborn>=0.13.2
+kagglehub>=0.3.0
