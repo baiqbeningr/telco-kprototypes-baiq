@@ -13,7 +13,6 @@ from pathlib import Path
 import joblib
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 import streamlit.components.v1 as components
@@ -28,7 +27,7 @@ st.set_page_config(
 )
 
 # ==============================================================================
-# KONSTANTA & SISTEM WARNA KONSISTEN (HITAM - KUNING TELCO)
+# KONSTANTA & SISTEM WARNA KONSISTEN (HYBRID DARK SHELL + LIGHT CONTENT)
 # ==============================================================================
 BASE = Path(__file__).parent
 FILES = {
@@ -38,110 +37,112 @@ FILES = {
     "gamma_eval": BASE / "telco_gamma_eval.csv",
 }
 
-BG_APP = "#090B10"
-BG_PANEL = "#12151E"
-BG_CARD = "#161B26"
-TEXT_MAIN = "#F8FAFC"
-TEXT_MUTED = "#94A3B8"
-GOLD = "#FACC15"
-GOLD_SOFT = "#FDE047"
-GOLD_DIM = "#CA8A04"
-GRAY_NEUTRAL = "#64748B"
+TEXT_DARK = "#0F172A"
+TEXT_MUTED = "#475569"
+GOLD = "#EAB308"          # Kuning Telco utama (kontras tinggi di permukaan terang)
+GOLD_BRIGHT = "#FACC15"   # Kuning cerah untuk aksen di permukaan gelap
+GOLD_DEEP = "#A16207"
+GRAY_NEUTRAL = "#64748B"  # Abu-abu netral konsisten untuk kategori No / Baseline
 
 # Konsistensi warna global: Yes selalu Kuning, No selalu Abu-abu
 BINARY_COLORS = {"Yes": GOLD, "No": GRAY_NEUTRAL}
 
-# Variasi warna segmen terurut berdasarkan prioritas risiko (konsisten di seluruh tab)
+# Variasi warna segmen terurut berdasarkan prioritas risiko (konsisten di semua tab)
 SEGMENT_PALETTE = [
-    "#FACC15",  # Prioritas 1: Kuning Telco (Risiko Tertinggi)
-    "#FB923C",  # Prioritas 2: Amber (Risiko Sedang)
-    "#38BDF8",  # Prioritas 3: Cyan Signal (Risiko Rendah, Nilai Tinggi)
-    "#94A3B8",  # Prioritas 4: Silver Slate (Sangat Stabil)
-    "#C084FC",  # Fallback k > 4
-    "#34D399",  # Fallback k > 5
+    "#EAB308",  # Prioritas 1: Kuning Telco (Risiko Tertinggi)
+    "#EA580C",  # Prioritas 2: Amber Gelap (Risiko Sedang)
+    "#0284C7",  # Prioritas 3: Signal Blue (Risiko Rendah, Nilai Tinggi)
+    "#475569",  # Prioritas 4: Slate Charcoal (Sangat Stabil)
+    "#7C3AED",  # Fallback k > 4
+    "#059669",  # Fallback k > 5
 ]
 
-GOLD_HEATMAP_SCALE = [
-    [0.00, "#141821"],
-    [0.30, "#3A2F0D"],
-    [0.65, "#B45309"],
-    [1.00, "#FACC15"],
+# Skala heatmap terang ke kuning pekat agar teks gelap selalu terbaca jelas
+HEATMAP_GOLD_LIGHT = [
+    [0.00, "#F1F5F9"],
+    [0.32, "#FEF9C3"],
+    [0.68, "#FDE047"],
+    [1.00, "#EAB308"],
 ]
 
 BULAN = [6, 12, 24, 36, 48, 60]
 PLOT_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
 # ==============================================================================
-# GLOBAL CSS: MODERN BLACK & YELLOW + SHINY ANIMATIONS
+# GLOBAL CSS: SUASANA GELAP MODERN + PANEL TEKS TERANG MUDAH DIBACA
 # ==============================================================================
 st.markdown(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap');
 
     :root {
-        --bg-app: #090B10;
-        --bg-panel: #12151E;
-        --bg-card: #161B26;
-        --gold: #FACC15;
-        --gold-soft: #FDE047;
-        --gold-dim: #CA8A04;
-        --gray: #64748B;
-        --text-main: #F8FAFC;
-        --text-muted: #94A3B8;
+        --shell-dark: #141821;
+        --shell-deep: #0D1017;
+        --surface-page: #F5F6F8;
+        --surface-card: #FFFFFF;
+        --gold-bright: #FACC15;
+        --gold-rich: #EAB308;
+        --gold-dark: #A16207;
+        --text-dark: #0F172A;
+        --text-body: #334155;
+        --text-muted: #64748B;
     }
 
     html, body, .stApp {
-        background-color: var(--bg-app) !important;
-        color: var(--text-main) !important;
+        background-color: var(--shell-dark) !important;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     .stApp {
         background-image:
-            radial-gradient(circle at 12% 0%, rgba(250, 204, 21, 0.10), transparent 36%),
-            radial-gradient(circle at 88% 8%, rgba(234, 179, 8, 0.06), transparent 32%);
+            radial-gradient(circle at 10% 0%, rgba(250, 204, 21, 0.12), transparent 34%),
+            radial-gradient(circle at 90% 4%, rgba(234, 179, 8, 0.08), transparent 30%);
     }
 
     [data-testid="stHeader"] {
-        background: rgba(9, 11, 16, 0.82) !important;
+        background: rgba(13, 16, 23, 0.88) !important;
         backdrop-filter: blur(10px);
     }
 
     .block-container {
-        padding-top: 1.4rem !important;
-        padding-bottom: 3rem !important;
+        padding-top: 1.35rem !important;
+        padding-bottom: 2.8rem !important;
         max-width: 1420px;
     }
 
-    /* Sidebar styling */
+    /* ---------------- SIDEBAR GELAP ELEGAN ---------------- */
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #0D1017 0%, #090B10 100%) !important;
-        border-right: 1px solid rgba(250, 204, 21, 0.16);
+        background: linear-gradient(180deg, #0E1118 0%, #141821 100%) !important;
+        border-right: 1px solid rgba(250, 204, 21, 0.22);
     }
-    [data-testid="stSidebar"] * {
-        color: var(--text-main);
+    [data-testid="stSidebar"] label,
+    [data-testid="stSidebar"] label p,
+    [data-testid="stSidebar"] .stMarkdown p,
+    [data-testid="stSidebar"] .stCaption,
+    [data-testid="stSidebar"] small {
+        color: #E2E8F0 !important;
     }
-    [data-testid="stSidebar"] .stCaption, [data-testid="stSidebar"] small {
-        color: var(--text-muted) !important;
+    /* Dropdown di sidebar tetap terang supaya opsi tajam dibaca */
+    [data-testid="stSidebar"] [data-baseweb="select"] > div {
+        background-color: #FFFFFF !important;
+        color: #0F172A !important;
+        border-radius: 10px !important;
+        border: 1px solid rgba(250, 204, 21, 0.45) !important;
+    }
+    [data-testid="stSidebar"] [data-baseweb="tag"] {
+        background-color: #FEF08A !important;
+        color: #0F172A !important;
+        font-weight: 600 !important;
+    }
+    [data-testid="stSidebar"] [data-baseweb="tag"] span {
+        color: #0F172A !important;
     }
 
-    /* Headings & captions */
-    h1, h2, h3, h4 {
-        color: var(--text-main) !important;
-        letter-spacing: -0.02em;
-    }
-    p, li, label, .stMarkdown {
-        color: #E2E8F0;
-    }
-    .stCaption {
-        color: var(--text-muted) !important;
-    }
-
-    /* Keyframe animations */
+    /* ---------------- KEYFRAME ANIMATIONS ---------------- */
     @keyframes shinySweep {
         0%   { transform: translateX(-140%) skewX(-24deg); opacity: 0; }
-        15%  { opacity: 0.75; }
+        16%  { opacity: 0.78; }
         50%  { transform: translateX(260%) skewX(-24deg); opacity: 0; }
         100% { transform: translateX(260%) skewX(-24deg); opacity: 0; }
     }
@@ -158,29 +159,29 @@ st.markdown(
     }
 
     @keyframes pulseBeacon {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.65); }
+        0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.70); }
         50%      { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
     }
 
-    /* Hero Banner */
+    /* ---------------- HERO BANNER (GELAP + KUNING SHINY) ---------------- */
     .hero-shell {
         position: relative;
         overflow: hidden;
-        background: linear-gradient(135deg, #121620 0%, #0D1017 60%, #1A170B 100%);
-        border: 1px solid rgba(250, 204, 21, 0.30);
+        background: linear-gradient(135deg, #0D1017 0%, #171B26 62%, #241F0D 100%);
+        border: 1px solid rgba(250, 204, 21, 0.35);
         border-radius: 18px;
-        padding: 26px 30px;
-        margin-bottom: 18px;
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(250, 204, 21, 0.25);
-        animation: fadeSlideUp 0.55s ease-out;
+        padding: 24px 28px;
+        margin-bottom: 16px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(250, 204, 21, 0.25);
+        animation: fadeSlideUp 0.5s ease-out;
     }
     .hero-shell::after {
         content: "";
         position: absolute;
         top: 0; left: 0;
-        width: 36%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.12), transparent);
-        animation: shinySweep 6.5s ease-in-out infinite;
+        width: 34%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.14), transparent);
+        animation: shinySweep 6s ease-in-out infinite;
         pointer-events: none;
     }
     .hero-top {
@@ -189,18 +190,18 @@ st.markdown(
         justify-content: space-between;
         align-items: center;
         gap: 10px;
-        margin-bottom: 12px;
+        margin-bottom: 11px;
     }
     .course-badge {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 5px 12px;
+        padding: 5px 13px;
         border-radius: 999px;
-        background: rgba(250, 204, 21, 0.12);
-        border: 1px solid rgba(250, 204, 21, 0.38);
+        background: rgba(250, 204, 21, 0.14);
+        border: 1px solid rgba(250, 204, 21, 0.45);
         color: #FDE047;
-        font-size: 0.75rem;
+        font-size: 0.74rem;
         font-weight: 700;
         letter-spacing: 0.06em;
         text-transform: uppercase;
@@ -215,9 +216,9 @@ st.markdown(
     .credit-badge {
         padding: 5px 13px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.04);
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        color: #E2E8F0;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(226, 232, 240, 0.22);
+        color: #F8FAFC;
         font-size: 0.80rem;
         font-weight: 600;
     }
@@ -226,82 +227,87 @@ st.markdown(
         font-family: 'JetBrains Mono', monospace;
     }
     .hero-title {
-        font-size: 2.05rem;
+        font-size: 2.02rem;
         font-weight: 800;
         line-height: 1.15;
         margin: 0 0 8px 0;
-        background: linear-gradient(90deg, #FFFFFF 0%, #FDE047 45%, #FACC15 70%, #FFFFFF 100%);
+        background: linear-gradient(90deg, #FFFFFF 0%, #FDE047 46%, #FACC15 72%, #FFFFFF 100%);
         background-size: 220% auto;
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        animation: goldGradientFlow 7s linear infinite;
+        animation: goldGradientFlow 6.5s linear infinite;
     }
     .hero-subtitle {
-        color: #CBD5E1;
-        font-size: 0.96rem;
+        color: #E2E8F0;
+        font-size: 0.94rem;
         line-height: 1.55;
         max-width: 980px;
         margin: 0;
     }
 
-    /* 4-Stage Analytical Pipeline Stepper */
+    /* ---------------- 4-STAGE PIPELINE STEPPER (KARTU TERANG DI ATAS LATAR GELAP) ---------------- */
     .flow-grid {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 12px;
-        margin-bottom: 18px;
-        animation: fadeSlideUp 0.65s ease-out;
+        margin-bottom: 16px;
+        animation: fadeSlideUp 0.6s ease-out;
     }
     @media (max-width: 900px) {
         .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     .flow-step {
         position: relative;
-        background: linear-gradient(180deg, #141824 0%, #10131C 100%);
-        border: 1px solid rgba(148, 163, 184, 0.16);
-        border-top: 2px solid rgba(250, 204, 21, 0.65);
+        overflow: hidden;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-top: 4px solid #FACC15;
         border-radius: 12px;
         padding: 12px 14px;
-        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+        transition: transform 0.24s ease, box-shadow 0.24s ease;
     }
     .flow-step:hover {
-        transform: translateY(-2px);
-        border-color: rgba(250, 204, 21, 0.55);
-        box-shadow: 0 10px 24px rgba(250, 204, 21, 0.08);
+        transform: translateY(-3px);
+        box-shadow: 0 12px 26px rgba(250, 204, 21, 0.18);
     }
     .flow-num {
+        display: inline-block;
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.72rem;
-        font-weight: 700;
+        font-size: 0.68rem;
+        font-weight: 800;
         color: #FACC15;
-        letter-spacing: 0.08em;
-        margin-bottom: 4px;
+        background: #0F172A;
+        padding: 2px 8px;
+        border-radius: 999px;
+        letter-spacing: 0.06em;
+        margin-bottom: 6px;
     }
     .flow-title {
         font-size: 0.88rem;
-        font-weight: 700;
-        color: #F8FAFC;
+        font-weight: 800;
+        color: #0F172A;
         margin-bottom: 3px;
     }
     .flow-desc {
-        font-size: 0.76rem;
-        color: #94A3B8;
-        line-height: 1.4;
+        font-size: 0.77rem;
+        color: #475569;
+        line-height: 1.42;
     }
 
-    /* Tabs redesign */
+    /* ---------------- TABS BAR GELAP + PANEL KONTEN TERANG ---------------- */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
-        background: #10131C;
+        background: #0D1017;
         padding: 6px;
         border-radius: 14px;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        margin-bottom: 16px;
+        border: 1px solid rgba(250, 204, 21, 0.25);
+        margin-bottom: 14px;
     }
     .stTabs [data-baseweb="tab"] {
         border-radius: 10px !important;
         padding: 10px 18px !important;
-        color: #94A3B8 !important;
+        color: #CBD5E1 !important;
         font-weight: 600 !important;
         font-size: 0.88rem !important;
         background: transparent !important;
@@ -309,105 +315,150 @@ st.markdown(
         transition: all 0.22s ease;
     }
     .stTabs [data-baseweb="tab"]:hover {
-        color: #F8FAFC !important;
-        background: rgba(250, 204, 21, 0.08) !important;
+        color: #FFFFFF !important;
+        background: rgba(250, 204, 21, 0.12) !important;
     }
     .stTabs [aria-selected="true"] {
         background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
         color: #090B10 !important;
         font-weight: 800 !important;
-        box-shadow: 0 6px 18px rgba(250, 204, 21, 0.28);
+        box-shadow: 0 6px 16px rgba(250, 204, 21, 0.30);
     }
     .stTabs [data-baseweb="tab-highlight"] {
         display: none !important;
     }
 
-    /* Narrative Stage Intro & Transition Banner */
+    /* Panel isi setiap Tab berwarna terang dengan teks gelap tajam */
+    .stTabs [data-baseweb="tab-panel"] {
+        background: #F4F5F7 !important;
+        border: 1px solid rgba(250, 204, 21, 0.32);
+        border-radius: 18px;
+        padding: 22px 24px 26px 24px !important;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+        color: #0F172A !important;
+    }
+    .stTabs [data-baseweb="tab-panel"] p,
+    .stTabs [data-baseweb="tab-panel"] li,
+    .stTabs [data-baseweb="tab-panel"] label,
+    .stTabs [data-baseweb="tab-panel"] h1,
+    .stTabs [data-baseweb="tab-panel"] h2,
+    .stTabs [data-baseweb="tab-panel"] h3,
+    .stTabs [data-baseweb="tab-panel"] h4 {
+        color: #0F172A !important;
+    }
+    .stTabs [data-baseweb="tab-panel"] .stCaption,
+    .stTabs [data-baseweb="tab-panel"] .stCaption p {
+        color: #475569 !important;
+    }
+
+    /* ---------------- STAGE INTRO & NEXT TRANSITION (TERANG + AKSEN HITAM-KUNING) ---------------- */
     .stage-box {
-        background: linear-gradient(90deg, rgba(250, 204, 21, 0.09) 0%, rgba(18, 21, 30, 0.92) 48%);
-        border: 1px solid rgba(250, 204, 21, 0.24);
-        border-left: 4px solid #FACC15;
+        background: linear-gradient(90deg, #FEFCE8 0%, #FFFFFF 55%);
+        border: 1px solid #E2E8F0;
+        border-left: 5px solid #0F172A;
         border-radius: 12px;
         padding: 14px 18px;
-        margin-bottom: 18px;
-        animation: fadeSlideUp 0.45s ease-out;
+        margin-bottom: 16px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+        animation: fadeSlideUp 0.4s ease-out;
     }
     .stage-kicker {
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.72rem;
-        font-weight: 700;
-        color: #FACC15;
+        font-weight: 800;
+        color: #A16207;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         margin-bottom: 4px;
     }
     .stage-text {
         font-size: 0.90rem;
-        color: #E2E8F0;
+        color: #1E293B !important;
         line-height: 1.55;
         margin: 0;
     }
 
     .next-box {
         margin-top: 22px;
-        background: #12151E;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        border-right: 4px solid #FACC15;
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
+        border-left: 5px solid #EAB308;
         border-radius: 12px;
         padding: 14px 18px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        gap: 16px;
-        flex-wrap: wrap;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
     }
     .next-label {
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.72rem;
-        color: #FACC15;
-        font-weight: 700;
-        letter-spacing: 0.08em;
+        color: #0F172A;
+        background: #FEF08A;
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 6px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
     }
     .next-copy {
         font-size: 0.87rem;
-        color: #CBD5E1;
-        margin-top: 3px;
-        line-height: 1.5;
+        color: #334155 !important;
+        margin-top: 6px;
+        line-height: 1.52;
     }
 
-    /* Shiny Persona & Highlight Cards */
+    /* ---------------- SECTION HEADER ---------------- */
+    .sec-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px 0;
+    }
+    .sec-bar {
+        width: 5px;
+        height: 22px;
+        border-radius: 4px;
+        background: linear-gradient(180deg, #0F172A 0%, #EAB308 100%);
+    }
+    .sec-title {
+        font-size: 1.10rem;
+        font-weight: 800;
+        color: #0F172A;
+        margin: 0;
+    }
+
+    /* ---------------- SHINY PERSONA CARDS (PUTIH BERSIH + TEKS GELAP) ---------------- */
     .persona-card {
         position: relative;
         overflow: hidden;
-        background: linear-gradient(160deg, #161B26 0%, #10131C 100%);
-        border: 1px solid rgba(148, 163, 184, 0.20);
+        background: #FFFFFF;
+        border: 1px solid #E2E8F0;
         border-radius: 14px;
         padding: 16px 18px;
         height: 100%;
-        color: #E2E8F0;
-        transition: transform 0.26s ease, box-shadow 0.26s ease, border-color 0.26s ease;
-        animation: fadeSlideUp 0.55s ease-out;
+        color: #0F172A;
+        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+        transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+        animation: fadeSlideUp 0.5s ease-out;
     }
     .persona-card::after {
         content: "";
         position: absolute;
         top: 0; left: 0;
         width: 42%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.07), transparent);
-        animation: shinySweep 7.5s ease-in-out infinite;
+        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.16), transparent);
+        animation: shinySweep 6.8s ease-in-out infinite;
         pointer-events: none;
     }
     .persona-card:hover {
         transform: translateY(-4px);
-        border-color: rgba(250, 204, 21, 0.50);
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 20px rgba(250, 204, 21, 0.08);
+        border-color: #EAB308;
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
     }
     .persona-card h4 {
         margin: 0 0 8px 0;
-        font-size: 1.02rem;
-        font-weight: 700;
-        color: #F8FAFC !important;
+        font-size: 1.00rem;
+        font-weight: 800;
+        color: #0F172A !important;
     }
     .persona-meta {
         display: flex;
@@ -420,15 +471,15 @@ st.markdown(
         display: inline-block;
         padding: 3px 9px;
         border-radius: 999px;
-        font-size: 0.72rem;
+        font-size: 0.71rem;
         font-weight: 800;
         letter-spacing: 0.04em;
         text-transform: uppercase;
     }
     .pill-sub {
         font-size: 0.76rem;
-        color: #CBD5E1;
-        font-weight: 600;
+        color: #475569;
+        font-weight: 700;
     }
     .persona-stat-row {
         display: grid;
@@ -437,83 +488,40 @@ st.markdown(
         margin-bottom: 12px;
         padding: 10px;
         border-radius: 10px;
-        background: rgba(9, 11, 16, 0.65);
-        border: 1px solid rgba(148, 163, 184, 0.12);
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
     }
     .pstat-label {
-        font-size: 0.70rem;
-        color: #94A3B8;
+        font-size: 0.69rem;
+        color: #64748B;
+        font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
     .pstat-val {
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.96rem;
-        font-weight: 700;
-        color: #F8FAFC;
+        font-size: 0.98rem;
+        font-weight: 800;
+        color: #0F172A;
     }
     .persona-body {
         font-size: 0.83rem;
-        line-height: 1.5;
-        color: #CBD5E1;
+        line-height: 1.52;
+        color: #334155;
     }
     .persona-body b {
-        color: #F8FAFC;
+        color: #0F172A;
     }
     .persona-strat {
         margin-top: 10px;
         padding-top: 10px;
-        border-top: 1px dashed rgba(148, 163, 184, 0.22);
+        border-top: 1px dashed #CBD5E1;
         font-size: 0.81rem;
-        line-height: 1.48;
-        color: #E2E8F0;
+        line-height: 1.5;
+        color: #1E293B;
     }
 
-    /* Section Header */
-    .sec-head {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin: 18px 0 8px 0;
-    }
-    .sec-bar {
-        width: 4px;
-        height: 20px;
-        border-radius: 4px;
-        background: linear-gradient(180deg, #FDE047 0%, #CA8A04 100%);
-    }
-    .sec-title {
-        font-size: 1.12rem;
-        font-weight: 700;
-        color: #F8FAFC;
-        margin: 0;
-    }
-
-    /* Color Legend Bar in Sidebar */
-    .legend-card {
-        background: #141824;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        border-radius: 10px;
-        padding: 10px 12px;
-        margin-top: 8px;
-        font-size: 0.78rem;
-    }
-    .legend-row {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin: 5px 0;
-        color: #CBD5E1;
-    }
-    .swatch {
-        width: 11px;
-        height: 11px;
-        border-radius: 3px;
-        display: inline-block;
-        flex-shrink: 0;
-    }
-
-    /* Sidebar model grid */
+    /* Sidebar dark chips */
     .side-model-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -521,8 +529,8 @@ st.markdown(
         margin-top: 8px;
     }
     .side-chip {
-        background: #141824;
-        border: 1px solid rgba(250, 204, 21, 0.18);
+        background: #1B202C;
+        border: 1px solid rgba(250, 204, 21, 0.24);
         border-radius: 10px;
         padding: 8px 10px;
     }
@@ -538,38 +546,60 @@ st.markdown(
         font-weight: 700;
         color: #FACC15;
     }
+    .legend-card {
+        background: #1B202C;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-top: 8px;
+        font-size: 0.78rem;
+    }
+    .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 5px 0;
+        color: #E2E8F0;
+    }
+    .swatch {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        display: inline-block;
+        flex-shrink: 0;
+    }
 
-    /* Download button & widgets polish */
+    /* Download button & expander polish */
     .stDownloadButton button {
-        background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
-        color: #090B10 !important;
+        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
+        color: #FACC15 !important;
         font-weight: 700 !important;
-        border: none !important;
+        border: 1px solid #EAB308 !important;
         border-radius: 10px !important;
-        padding: 0.55rem 1.15rem !important;
+        padding: 0.55rem 1.2rem !important;
         transition: transform 0.2s ease, box-shadow 0.2s ease !important;
     }
     .stDownloadButton button:hover {
         transform: translateY(-2px);
-        box-shadow: 0 8px 20px rgba(250, 204, 21, 0.30) !important;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.22) !important;
     }
 
     [data-testid="stExpander"] {
-        background: #12151E !important;
-        border: 1px solid rgba(148, 163, 184, 0.20) !important;
+        background: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
         border-radius: 12px !important;
     }
 
     .footer-bar {
-        margin-top: 32px;
+        margin-top: 26px;
         padding-top: 14px;
-        border-top: 1px solid rgba(148, 163, 184, 0.16);
+        border-top: 1px solid rgba(250, 204, 21, 0.22);
         display: flex;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 8px;
-        font-size: 0.78rem;
-        color: #94A3B8;
+        font-size: 0.80rem;
+        color: #CBD5E1;
     }
     .footer-bar strong {
         color: #FACC15;
@@ -617,13 +647,12 @@ CENT_CAT = np.asarray(ART["centroids_cat"]).astype(str)
 ORDER = sorted(PERSONA, key=lambda c: PERSONA[c]["prioritas"])
 COLOR = {c: SEGMENT_PALETTE[i % len(SEGMENT_PALETTE)] for i, c in enumerate(ORDER)}
 LABEL = {c: f"K{c} | {PERSONA[c]['persona']}" for c in ORDER}
-COLOR_BY_LABEL = {LABEL[c]: COLOR[c] for c in ORDER}
 BASELINE = DF["Churn_Flag"].mean() * 100
 DF["Segmen"] = DF["Cluster"].map(LABEL)
 
 
 # ==============================================================================
-# KOMPONEN HELPER VISUAL, ANIMASI ANGKA & PLOTLY DARK-GOLD
+# KOMPONEN HELPER VISUAL, ANIMASI ANGKA & PLOTLY CRISP LIGHT-SURFACE
 # ==============================================================================
 def fmt_usd(x: float) -> str:
     return f"${x:,.2f}"
@@ -652,21 +681,18 @@ def next_transition(label: str, copy: str):
     st.markdown(
         f"""
         <div class="next-box">
-            <div>
-                <div class="next-label">{html.escape(label)}</div>
-                <div class="next-copy">{copy}</div>
-            </div>
+            <div class="next-label">{html.escape(label)}</div>
+            <div class="next-copy">{copy}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_animated_kpis(cards_data: list, height: int = 162):
+def render_animated_kpis(cards_data: list, height: int = 160):
     """
-    Merender KPI Cards menonjol dengan efek shiny sweep dan animasi angka count-up real-time.
-    Setiap item di cards_data:
-      label, target (float/None), prefix, suffix, decimals, fallback_text, sub, accent, badge
+    Merender KPI Cards terang beraksen Hitam-Kuning dengan teks gelap tajam,
+    efek shiny sweep diagonal, dan animasi angka count-up JavaScript.
     """
     payload = json.dumps(cards_data)
     cols = len(cards_data)
@@ -680,7 +706,7 @@ def render_animated_kpis(cards_data: list, height: int = 162):
       body {{
         background: transparent;
         font-family: 'Inter', sans-serif;
-        color: #F8FAFC;
+        color: #0F172A;
         overflow: hidden;
         padding: 4px 2px;
       }}
@@ -695,36 +721,35 @@ def render_animated_kpis(cards_data: list, height: int = 162):
       .kpi-card {{
         position: relative;
         overflow: hidden;
-        background: linear-gradient(155deg, #171C28 0%, #0E1119 100%);
-        border: 1px solid rgba(250, 204, 21, 0.24);
+        background: linear-gradient(160deg, #FFFFFF 0%, #FFFDF5 100%);
+        border: 1px solid #E2E8F0;
         border-radius: 15px;
         padding: 16px 18px 15px 18px;
-        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
         transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         opacity: 0;
         transform: translateY(10px);
-        animation: cardIn 0.55s ease forwards;
+        animation: cardIn 0.52s ease forwards;
       }}
       .kpi-card:hover {{
         transform: translateY(-4px);
-        border-color: rgba(250, 204, 21, 0.72);
-        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.6), 0 0 24px rgba(250, 204, 21, 0.14);
+        border-color: #EAB308;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14), 0 0 0 2px rgba(250, 204, 21, 0.28);
       }}
       .kpi-card::before {{
         content: "";
         position: absolute;
         top: 0; left: 0; right: 0;
-        height: 3px;
-        background: var(--accent, #FACC15);
-        box-shadow: 0 0 14px var(--accent, #FACC15);
+        height: 4px;
+        background: var(--accent, #EAB308);
       }}
       .kpi-card::after {{
         content: "";
         position: absolute;
         top: 0; left: 0;
-        width: 45%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.14), rgba(255, 255, 255, 0.10), transparent);
-        animation: sweep 4.8s ease-in-out infinite;
+        width: 46%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.26), rgba(255, 255, 255, 0.55), transparent);
+        animation: sweep 4.6s ease-in-out infinite;
         pointer-events: none;
       }}
       @keyframes cardIn {{
@@ -744,21 +769,20 @@ def render_animated_kpis(cards_data: list, height: int = 162):
         margin-bottom: 10px;
       }}
       .kpi-label {{
-        font-size: 0.74rem;
-        font-weight: 700;
+        font-size: 0.73rem;
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.07em;
-        color: #94A3B8;
+        letter-spacing: 0.06em;
+        color: #475569;
       }}
       .kpi-pill {{
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.66rem;
+        font-size: 0.65rem;
         font-weight: 700;
-        padding: 2px 8px;
+        padding: 3px 8px;
         border-radius: 999px;
-        background: rgba(250, 204, 21, 0.14);
-        border: 1px solid rgba(250, 204, 21, 0.35);
-        color: #FDE047;
+        background: #0F172A;
+        color: #FACC15;
         white-space: nowrap;
       }}
       .kpi-val {{
@@ -767,14 +791,13 @@ def render_animated_kpis(cards_data: list, height: int = 162):
         font-weight: 800;
         letter-spacing: -0.03em;
         line-height: 1.15;
-        color: #FFFFFF;
+        color: #0F172A;
         margin-bottom: 8px;
-        text-shadow: 0 0 22px rgba(250, 204, 21, 0.16);
       }}
       .kpi-sub {{
         font-size: 0.79rem;
-        color: #CBD5E1;
-        font-weight: 500;
+        color: #334155;
+        font-weight: 600;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -798,7 +821,7 @@ def render_animated_kpis(cards_data: list, height: int = 162):
         cards.forEach((c, idx) => {{
           const el = document.createElement("div");
           el.className = "kpi-card";
-          el.style.setProperty("--accent", c.accent || "#FACC15");
+          el.style.setProperty("--accent", c.accent || "#EAB308");
           el.style.animationDelay = (idx * 90) + "ms";
           const valId = "kpi_val_" + idx;
           el.innerHTML = `
@@ -840,33 +863,33 @@ def render_animated_kpis(cards_data: list, height: int = 162):
 
 
 def show(fig, height: int = 380, legend_top: bool = True):
-    """Terapkan tema Hitam-Kuning modern dan tooltip interaktif kaya detail pada setiap grafik Plotly."""
+    """Render grafik Plotly berlatar putih bersih dengan teks gelap tajam dan tooltip Hitam-Kuning."""
     fig.update_layout(
         height=height,
-        template="plotly_dark",
-        paper_bgcolor="rgba(18, 21, 30, 0.92)",
-        plot_bgcolor="rgba(12, 15, 22, 0.85)",
-        font=dict(family="Inter, sans-serif", size=12, color=TEXT_MAIN),
-        title=dict(font=dict(size=14, color=TEXT_MAIN), x=0.02, xanchor="left"),
+        template="plotly_white",
+        paper_bgcolor="#FFFFFF",
+        plot_bgcolor="#FAFAFA",
+        font=dict(family="Inter, sans-serif", size=12, color=TEXT_DARK),
+        title=dict(font=dict(size=14, color=TEXT_DARK), x=0.02, xanchor="left"),
         margin=dict(l=18, r=18, t=58, b=24),
         legend_title_text="",
         hoverlabel=dict(
-            bgcolor="#0B0E16",
-            bordercolor=GOLD,
-            font=dict(family="Inter, sans-serif", size=12, color=TEXT_MAIN),
+            bgcolor="#0F172A",
+            bordercolor=GOLD_BRIGHT,
+            font=dict(family="Inter, sans-serif", size=12, color="#F8FAFC"),
         ),
     )
     fig.update_xaxes(
-        gridcolor="rgba(148, 163, 184, 0.12)",
-        zerolinecolor="rgba(148, 163, 184, 0.25)",
-        tickfont=dict(color="#CBD5E1"),
-        title_font=dict(color="#94A3B8"),
+        gridcolor="#E2E8F0",
+        zerolinecolor="#CBD5E1",
+        tickfont=dict(color="#1E293B"),
+        title_font=dict(color="#334155"),
     )
     fig.update_yaxes(
-        gridcolor="rgba(148, 163, 184, 0.12)",
-        zerolinecolor="rgba(148, 163, 184, 0.25)",
-        tickfont=dict(color="#CBD5E1"),
-        title_font=dict(color="#94A3B8"),
+        gridcolor="#E2E8F0",
+        zerolinecolor="#CBD5E1",
+        tickfont=dict(color="#1E293B"),
+        title_font=dict(color="#334155"),
     )
     if legend_top:
         fig.update_layout(
@@ -876,8 +899,8 @@ def show(fig, height: int = 380, legend_top: bool = True):
                 y=1.01,
                 xanchor="right",
                 x=1.0,
-                bgcolor="rgba(0,0,0,0)",
-                font=dict(size=11, color="#E2E8F0"),
+                bgcolor="rgba(255,255,255,0.8)",
+                font=dict(size=11, color="#0F172A"),
             )
         )
     st.plotly_chart(fig, width="stretch", config=PLOT_CFG)
@@ -918,12 +941,12 @@ with st.sidebar:
         f"""
         <div class="side-chip" style="margin-top:6px;">
             <div class="side-chip-k">Populasi Aktif pada Filter</div>
-            <div class="side-chip-v" style="font-size:1.20rem;">{len(FDF):,} <span style="font-size:0.78rem;color:#94A3B8;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
+            <div class="side-chip-v" style="font-size:1.18rem;">{len(FDF):,} <span style="font-size:0.76rem;color:#CBD5E1;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.caption("Filter memengaruhi Tahap 01 dan Tahap 03. Tahap 02 dan Tahap 04 menggunakan keseluruhan data model.")
+    st.caption("Filter memengaruhi Tahap 01 dan Tahap 03. Tahap 02 dan Tahap 04 menggunakan data penuh.")
 
     st.divider()
     st.markdown(
@@ -955,10 +978,10 @@ with st.sidebar:
         <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#FACC15;
                     letter-spacing:0.08em;font-weight:700;">STANDAR WARNA KATEGORI</div>
         <div class="legend-card">
-            <div class="legend-row"><span class="swatch" style="background:#FACC15;"></span><span><b>Yes / Fokus Risiko</b> (Kuning Telco)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#EAB308;"></span><span><b>Yes / Prioritas 1</b> (Kuning Telco)</span></div>
             <div class="legend-row"><span class="swatch" style="background:#64748B;"></span><span><b>No / Baseline</b> (Abu-abu Netral)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#FB923C;"></span><span><b>Prioritas 2</b> (Amber)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#38BDF8;"></span><span><b>Prioritas 3</b> (Cyan Signal)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#EA580C;"></span><span><b>Prioritas 2</b> (Amber Gelap)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#0284C7;"></span><span><b>Prioritas 3</b> (Signal Blue)</span></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -967,11 +990,11 @@ with st.sidebar:
     st.divider()
     st.markdown(
         """
-        <div style="font-size:0.76rem;color:#94A3B8;line-height:1.5;">
+        <div style="font-size:0.76rem;color:#CBD5E1;line-height:1.5;">
             <div style="color:#FACC15;font-weight:700;">Tugas Mata Kuliah Data Mining</div>
             <div>Departemen Statistika, FSAD ITS</div>
-            <div style="margin-top:6px;color:#F8FAFC;font-weight:600;">Baiq Bening Rahmadiani</div>
-            <div style="font-family:'JetBrains Mono',monospace;color:#CBD5E1;">NRP 5003241094</div>
+            <div style="margin-top:6px;color:#FFFFFF;font-weight:700;">Baiq Bening Rahmadiani</div>
+            <div style="font-family:'JetBrains Mono',monospace;color:#FDE047;">NRP 5003241094</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1054,7 +1077,7 @@ with tab1:
         "TAHAP 01 : DIAGNOSIS SKALA MASALAH & POLA DATA CAMPURAN",
         "Sebelum membentuk segmen, kita memetakan skala kebocoran pendapatan bulanan (MRR), mengungkap anomali "
         "<b>Simpson's Paradox</b> pada layanan tambahan, dan mengidentifikasi hotspot churn utama. Seluruh visualisasi "
-        "menggunakan warna konsisten: <b>Kuning</b> untuk kategori <b>Yes / Churn</b> dan <b>Abu-abu</b> untuk <b>No / Bertahan</b>.",
+        "menggunakan kode warna konsisten: <b>Kuning</b> untuk kategori <b>Yes / Churn</b> dan <b>Abu-abu</b> untuk <b>No / Bertahan</b>.",
     )
 
     churn_rate = FDF["Churn_Flag"].mean() * 100
@@ -1074,7 +1097,7 @@ with tab1:
                 "prefix": "",
                 "suffix": "",
                 "sub": f"{int(FDF['Churn_Flag'].sum()):,} pelanggan teridentifikasi churn",
-                "accent": "#FACC15",
+                "accent": "#0F172A",
                 "badge": "POPULASI",
             },
             {
@@ -1084,7 +1107,7 @@ with tab1:
                 "prefix": "",
                 "suffix": "%",
                 "sub": f"{delta_bl:+.2f} pp dibanding baseline {BASELINE:.2f}%",
-                "accent": "#FACC15",
+                "accent": "#EAB308",
                 "badge": "CHURN = YES",
             },
             {
@@ -1094,7 +1117,7 @@ with tab1:
                 "prefix": "$",
                 "suffix": "",
                 "sub": f"{risk_pct:.2f}% dari total MRR {fmt_usd(mrr)}",
-                "accent": "#FB923C",
+                "accent": "#EA580C",
                 "badge": "DAMPAK MRR",
             },
             {
@@ -1105,7 +1128,7 @@ with tab1:
                 "prefix": "$",
                 "suffix": "",
                 "sub": f"vs {fmt_usd(avg_no)} pada pelanggan bertahan" if pd.notna(avg_no) else "Tidak ada data pembanding",
-                "accent": "#38BDF8",
+                "accent": "#0284C7",
                 "badge": "PER BULAN",
             },
         ],
@@ -1138,10 +1161,10 @@ with tab1:
             go.Bar(
                 x=sp["Total_AddOns"],
                 y=sp["Churn"],
-                marker=dict(color=bar_color, line=dict(color="rgba(255,255,255,0.18)", width=1)),
+                marker=dict(color=bar_color, line=dict(color="#0F172A", width=0.8)),
                 text=sp["Churn"].map(lambda v: f"{v:.1f}%"),
                 textposition="outside",
-                textfont=dict(color=TEXT_MAIN, size=11),
+                textfont=dict(color=TEXT_DARK, size=11),
                 customdata=np.stack([sp["Jumlah"], sp["Churn_Count"], sp["Avg_MC"]], axis=-1),
                 hovertemplate=(
                     "<b>Total Add-Ons: %{x} layanan</b><br>"
@@ -1185,10 +1208,10 @@ with tab1:
                 z=hm_rate.round(2).values,
                 x=hm_rate.columns.tolist(),
                 y=hm_rate.index.tolist(),
-                colorscale=GOLD_HEATMAP_SCALE,
+                colorscale=HEATMAP_GOLD_LIGHT,
                 text=np.where(np.isnan(hm_rate.values), "-", np.char.add(np.round(hm_rate.values, 1).astype(str), "%")),
-                texttemplate="%{text}",
-                textfont=dict(size=12, color="#FFFFFF"),
+                texttemplate="<b>%{text}</b>",
+                textfont=dict(size=12, color="#0F172A"),
                 customdata=custom_hm,
                 hovertemplate=(
                     "<b>Kontrak: %{y}</b><br>"
@@ -1198,7 +1221,7 @@ with tab1:
                     "MRR at Risk: $%{customdata[1]:,.2f}/bln"
                     "<extra></extra>"
                 ),
-                colorbar=dict(title="Churn (%)", tickfont=dict(color="#CBD5E1")),
+                colorbar=dict(title="Churn (%)", tickfont=dict(color="#1E293B")),
             )
         )
         fig.update_layout(title="Heatmap Hotspot: Contract vs PaymentMethod")
@@ -1225,10 +1248,10 @@ with tab1:
                         name=f"TechSupport: {status}",
                         x=sub["InternetService"],
                         y=sub["Churn_Rate"],
-                        marker_color=BINARY_COLORS[status],
+                        marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.7)),
                         text=sub["Churn_Rate"].map(lambda v: f"{v:.1f}%"),
                         textposition="outside",
-                        textfont=dict(color=TEXT_MAIN, size=11),
+                        textfont=dict(color=TEXT_DARK, size=11),
                         customdata=np.stack([sub["Jumlah"], sub["Churn_N"]], axis=-1),
                         hovertemplate=(
                             "<b>Internet: %{x}</b><br>"
@@ -1244,7 +1267,7 @@ with tab1:
                 title="Dampak TechSupport per Jenis Internet",
                 xaxis_title="InternetService",
                 yaxis_title="Churn Rate (%)",
-                yaxis_range=[0, max(float(it["Churn_Rate"].max()) * 1.20, 10)],
+                yaxis_range=[0, max(float(it["Churn_Rate"].max()) * 1.22, 10)],
             )
             show(fig, 385, legend_top=True)
 
@@ -1275,8 +1298,8 @@ with tab1:
                         x=sub_vals,
                         name=f"Churn: {status}",
                         histnorm="percent",
-                        opacity=0.68 if status == "Yes" else 0.55,
-                        marker_color=BINARY_COLORS[status],
+                        opacity=0.72 if status == "Yes" else 0.55,
+                        marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.4)),
                         xbins=xbins,
                         nbinsx=None if var == "Total_AddOns" else 28,
                         hovertemplate=ht,
@@ -1348,8 +1371,8 @@ with tab2:
                 x=K_EVAL["k"],
                 y=K_EVAL["Cost"],
                 mode="lines+markers",
-                line=dict(color=GOLD, width=3),
-                marker=dict(size=10, color="#090B10", line=dict(color=GOLD, width=2.5)),
+                line=dict(color="#0F172A", width=3),
+                marker=dict(size=10, color=GOLD_BRIGHT, line=dict(color="#0F172A", width=2)),
                 name="Cost",
                 customdata=np.stack([penurunan, K_EVAL["Min_Cluster_Pct"]], axis=-1),
                 hovertemplate=(
@@ -1369,12 +1392,12 @@ with tab2:
                 text=f"Terpilih: k = {fk}",
                 showarrow=True,
                 arrowhead=2,
-                arrowcolor=GOLD,
+                arrowcolor="#0F172A",
                 ax=48,
                 ay=-42,
-                bgcolor="#161B26",
-                bordercolor=GOLD,
-                font=dict(color=GOLD_SOFT, size=11),
+                bgcolor="#0F172A",
+                bordercolor=GOLD_BRIGHT,
+                font=dict(color=GOLD_BRIGHT, size=11),
             )
         fig.update_layout(title="Elbow Curve (Cost K-Prototypes)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Cost")
         fig.update_xaxes(dtick=1)
@@ -1386,8 +1409,8 @@ with tab2:
                 x=K_EVAL["k"],
                 y=K_EVAL["Gower_Silhouette"],
                 mode="lines+markers",
-                line=dict(color="#38BDF8", width=3),
-                marker=dict(size=10, color="#090B10", line=dict(color="#38BDF8", width=2.5)),
+                line=dict(color="#0284C7", width=3),
+                marker=dict(size=10, color="#FFFFFF", line=dict(color="#0284C7", width=2.5)),
                 name="Gower Silhouette",
                 customdata=np.stack([K_EVAL["Min_Cluster_Pct"], K_EVAL["Churn_Spread_%"]], axis=-1),
                 hovertemplate=(
@@ -1406,12 +1429,12 @@ with tab2:
                 text=f"Terpilih: k = {fk}",
                 showarrow=True,
                 arrowhead=2,
-                arrowcolor=GOLD,
+                arrowcolor="#0F172A",
                 ax=48,
                 ay=42,
-                bgcolor="#161B26",
-                bordercolor=GOLD,
-                font=dict(color=GOLD_SOFT, size=11),
+                bgcolor="#0F172A",
+                bordercolor=GOLD_BRIGHT,
+                font=dict(color=GOLD_BRIGHT, size=11),
             )
         fig.update_layout(title="Gower Silhouette Score (Sampel n = 2.000)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Silhouette")
         fig.update_xaxes(dtick=1)
@@ -1447,10 +1470,10 @@ with tab2:
             x=gcao["gamma"].astype(str),
             y=gcao["Churn_Spread_%"],
             name="Rentang Churn (pp)",
-            marker=dict(color=GOLD, opacity=0.88),
+            marker=dict(color=GOLD, line=dict(color="#0F172A", width=0.8)),
             text=gcao["Churn_Spread_%"].map(lambda v: f"{v:.1f}%"),
             textposition="outside",
-            textfont=dict(color=TEXT_MAIN, size=11),
+            textfont=dict(color=TEXT_DARK, size=11),
             customdata=np.stack([gcao["Churn_Min_%"], gcao["Churn_Max_%"], gcao["Min_Cluster_Pct"]], axis=-1),
             hovertemplate=(
                 "<b>Bobot Gamma: %{x}</b><br>"
@@ -1468,8 +1491,8 @@ with tab2:
             y=gcao["Gower_Silhouette"],
             name="Gower Silhouette",
             mode="lines+markers",
-            line=dict(color="#38BDF8", width=3),
-            marker=dict(size=10, color="#090B10", line=dict(color="#38BDF8", width=2.5)),
+            line=dict(color="#0F172A", width=3),
+            marker=dict(size=10, color="#FFFFFF", line=dict(color="#0F172A", width=2.5)),
             customdata=gcao["Cost"],
             hovertemplate=(
                 "<b>Bobot Gamma: %{x}</b><br>"
@@ -1480,7 +1503,7 @@ with tab2:
         ),
         secondary_y=True,
     )
-    fig.update_yaxes(title_text="Rentang Churn (pp)", secondary_y=False, range=[0, float(gcao["Churn_Spread_%"].max()) * 1.22])
+    fig.update_yaxes(title_text="Rentang Churn (pp)", secondary_y=False, range=[0, float(gcao["Churn_Spread_%"].max()) * 1.24])
     fig.update_yaxes(title_text="Gower Silhouette", secondary_y=True)
     fig.update_layout(title="Stabilitas Pemisahan Churn vs Kenaikan Gower Silhouette pada Variasi Gamma", xaxis_title="Bobot Gamma")
     show(fig, 400, legend_top=True)
@@ -1532,7 +1555,7 @@ with tab3:
         "TAHAP 03 : PROFIL PROTOTIPE, VALIDASI EKSTERNAL CHURN & ANALISIS DAYA TAHAN",
         "Setelah model final terbentuk tanpa melibatkan label Churn, tahap ini menerjemahkan prototipe numerik dan "
         "modus kategorik menjadi <b>4 Persona Bisnis</b> yang terurut dari risiko tertinggi (Kuning) hingga paling stabil "
-        "(Abu-abu), dilengkapi analisis <b>Kaplan-Meier</b> dan ekspor daftar target retensi.",
+        "(Slate), dilengkapi analisis <b>Kaplan-Meier</b> dan ekspor daftar target retensi.",
     )
 
     if len(FDF) < len(DF):
@@ -1564,11 +1587,12 @@ with tab3:
         info, v = PERSONA[c], valid.loc[c]
         modes = FDF[FDF["Cluster"] == c][CAT_COLS].mode().iloc[0]
         delta = v["Churn"] - BASELINE
-        pill_text_color = "#090B10" if COLOR[c] in [GOLD, "#FB923C", "#38BDF8"] else "#090B10"
+        pill_text_color = "#0F172A" if COLOR[c] == GOLD else "#FFFFFF"
+        val_accent = GOLD_DEEP if COLOR[c] == GOLD else COLOR[c]
         with cards[i % len(cards)]:
             st.markdown(
                 f"""
-                <div class="persona-card" style="border-top: 4px solid {COLOR[c]};">
+                <div class="persona-card" style="border-top: 5px solid {COLOR[c]};">
                     <h4>K{c} | {html.escape(info['persona'])}</h4>
                     <div class="persona-meta">
                         <span class="pill-tag" style="background:{COLOR[c]};color:{pill_text_color};">Prioritas {info['prioritas']}</span>
@@ -1577,7 +1601,7 @@ with tab3:
                     <div class="persona-stat-row">
                         <div>
                             <div class="pstat-label">Churn Rate</div>
-                            <div class="pstat-val" style="color:{COLOR[c]};">{v['Churn']:.1f}%</div>
+                            <div class="pstat-val" style="color:{val_accent};">{v['Churn']:.1f}%</div>
                         </div>
                         <div>
                             <div class="pstat-label">MRR at Risk</div>
@@ -1590,7 +1614,7 @@ with tab3:
                         <b>Modus:</b> {html.escape(str(modes['Contract']))}, {html.escape(str(modes['InternetService']))}, {html.escape(str(modes['PaymentMethod']))}
                     </div>
                     <div class="persona-strat">
-                        <b style="color:{COLOR[c]};">Rekomendasi Strategi:</b> {html.escape(info['strategi'])}
+                        <b style="color:{val_accent};">Rekomendasi Strategi:</b> {html.escape(info['strategi'])}
                     </div>
                 </div>
                 """,
@@ -1613,7 +1637,7 @@ with tab3:
                     mode="lines+markers",
                     name=LABEL[c],
                     line=dict(color=COLOR[c], width=3),
-                    marker=dict(size=9, color="#090B10", line=dict(color=COLOR[c], width=2.5)),
+                    marker=dict(size=9, color="#FFFFFF", line=dict(color=COLOR[c], width=2.5)),
                     customdata=o_vals,
                     hovertemplate=(
                         f"<b>{LABEL[c]}</b><br>"
@@ -1624,7 +1648,7 @@ with tab3:
                     ),
                 )
             )
-        fig.add_hline(y=0, line_dash="dash", line_color="rgba(148,163,184,0.45)")
+        fig.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
         fig.update_layout(title="Snake Plot: Profil Z-Score Fitur Numerik", xaxis_title="Fitur Numerik", yaxis_title="Rata-rata Z-Score (SD)")
         show(fig, 420, legend_top=True)
 
@@ -1641,7 +1665,7 @@ with tab3:
                     y=sub_s["MonthlyCharges"],
                     mode="markers",
                     name=LABEL[c],
-                    marker=dict(size=6, opacity=0.62, color=COLOR[c]),
+                    marker=dict(size=6.5, opacity=0.68, color=COLOR[c], line=dict(color="rgba(15,23,42,0.22)", width=0.4)),
                     customdata=np.stack(
                         [
                             sub_s["customerID"],
@@ -1682,10 +1706,10 @@ with tab3:
             go.Bar(
                 x=vplot["Segmen"],
                 y=vplot["Churn"],
-                marker_color=[COLOR[c] for c in vplot["Cluster"]],
+                marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(color="#0F172A", width=0.7)),
                 text=vplot["Churn"].map(lambda v: f"{v:.1f}%"),
                 textposition="outside",
-                textfont=dict(color=TEXT_MAIN, size=11),
+                textfont=dict(color=TEXT_DARK, size=11),
                 customdata=np.stack([vplot["N"], vplot["Delta_BL"]], axis=-1),
                 hovertemplate=(
                     "<b>%{x}</b><br>"
@@ -1699,15 +1723,15 @@ with tab3:
         fig.add_hline(
             y=BASELINE,
             line_dash="dash",
-            line_color="#E2E8F0",
+            line_color="#0F172A",
             annotation_text=f"Baseline {BASELINE:.1f}%",
-            annotation_font=dict(color="#E2E8F0"),
+            annotation_font=dict(color="#0F172A"),
         )
         fig.update_layout(
             title="Perbandingan Churn Rate (%) per Klaster",
             xaxis_title="",
             yaxis_title="Churn Rate (%)",
-            yaxis_range=[0, max(float(vplot["Churn"].max()) * 1.22, 10)],
+            yaxis_range=[0, max(float(vplot["Churn"].max()) * 1.24, 10)],
         )
         show(fig, 395, legend_top=False)
 
@@ -1716,10 +1740,10 @@ with tab3:
             go.Bar(
                 x=vplot["Segmen"],
                 y=vplot["Risk"],
-                marker_color=[COLOR[c] for c in vplot["Cluster"]],
+                marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(color="#0F172A", width=0.7)),
                 text=vplot["Risk"].map(lambda v: f"${v:,.0f}"),
                 textposition="outside",
-                textfont=dict(color=TEXT_MAIN, size=11),
+                textfont=dict(color=TEXT_DARK, size=11),
                 customdata=np.stack([vplot["MRR"], vplot["Risk_Share"]], axis=-1),
                 hovertemplate=(
                     "<b>%{x}</b><br>"
@@ -1734,7 +1758,7 @@ with tab3:
             title="Konsentrasi Monthly Revenue at Risk ($) per Klaster",
             xaxis_title="",
             yaxis_title="USD / Bulan",
-            yaxis_range=[0, max(float(vplot["Risk"].max()) * 1.22, 100)],
+            yaxis_range=[0, max(float(vplot["Risk"].max()) * 1.24, 100)],
         )
         show(fig, 395, legend_top=False)
 
@@ -1800,7 +1824,7 @@ with tab3:
                     "prefix": "",
                     "suffix": "",
                     "sub": f"Derajat bebas (df) = {lr.degrees_of_freedom} | Signifikan kuat",
-                    "accent": "#FACC15",
+                    "accent": "#EAB308",
                     "badge": "UJI SURVIVAL",
                 },
                 {
@@ -1808,7 +1832,7 @@ with tab3:
                     "target": None,
                     "fallback_text": "< 1e-300" if lr.p_value == 0 else f"{lr.p_value:.2e}",
                     "sub": "Kurva survival antar segmen berbeda nyata secara statistik",
-                    "accent": "#38BDF8",
+                    "accent": "#0284C7",
                     "badge": "ALPHA = 0.05",
                 },
                 {
@@ -1818,7 +1842,7 @@ with tab3:
                     "prefix": "",
                     "suffix": "%",
                     "sub": f"Dari seluruh MRR berisiko berasal dari K{top_cluster}",
-                    "accent": "#FB923C",
+                    "accent": "#EA580C",
                     "badge": f"KLASTER K{top_cluster}",
                 },
             ],
@@ -1971,7 +1995,7 @@ with tab4:
                     "prefix": "",
                     "suffix": "%",
                     "sub": f"Baseline keseluruhan {BASELINE:.1f}%",
-                    "accent": GOLD if hist_churn >= BASELINE else "#38BDF8",
+                    "accent": GOLD if hist_churn >= BASELINE else "#0284C7",
                     "badge": info["risiko"].upper(),
                 },
                 {
@@ -1988,16 +2012,18 @@ with tab4:
             height=152,
         )
 
+        pill_text_win = "#0F172A" if COLOR[win] == GOLD else "#FFFFFF"
+        val_acc_win = GOLD_DEEP if COLOR[win] == GOLD else COLOR[win]
         st.markdown(
             f"""
-            <div class="persona-card" style="border-left: 5px solid {COLOR[win]}; margin-bottom: 14px;">
+            <div class="persona-card" style="border-left: 6px solid {COLOR[win]}; margin-bottom: 14px;">
                 <h4>Segmen Terdekat: K{win} | {html.escape(info['persona'])}</h4>
                 <div class="persona-meta">
-                    <span class="pill-tag" style="background:{COLOR[win]};color:#090B10;">Prioritas {info['prioritas']}</span>
+                    <span class="pill-tag" style="background:{COLOR[win]};color:{pill_text_win};">Prioritas {info['prioritas']}</span>
                     <span class="pill-sub">{html.escape(info['risiko'])}</span>
                 </div>
                 <div class="persona-body">
-                    <b style="color:{COLOR[win]};">Rekomendasi Aksi Marketing:</b> {html.escape(info['strategi'])}
+                    <b style="color:{val_acc_win};">Rekomendasi Aksi Marketing:</b> {html.escape(info['strategi'])}
                 </div>
             </div>
             """,
@@ -2031,7 +2057,7 @@ with tab4:
                 x=dist["Numerik"],
                 orientation="h",
                 name="Komponen Numerik: Sum((z - q)^2)",
-                marker_color=GRAY_NEUTRAL,
+                marker=dict(color=GRAY_NEUTRAL, line=dict(color="#0F172A", width=0.6)),
                 customdata=np.stack([dist["Total"], dist["Kategorik"]], axis=-1),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
@@ -2048,10 +2074,10 @@ with tab4:
                 x=dist["Kategorik"],
                 orientation="h",
                 name=f"Komponen Kategorik: gamma x Sum(delta) [gamma={gamma:.2f}]",
-                marker_color=GOLD,
+                marker=dict(color=GOLD, line=dict(color="#0F172A", width=0.6)),
                 text=dist["Total"].map(lambda v: f"Total {v:.3f}"),
                 textposition="outside",
-                textfont=dict(color=TEXT_MAIN, size=11),
+                textfont=dict(color=TEXT_DARK, size=11),
                 customdata=np.stack([dist["Total"], dist["Mismatch"]], axis=-1),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
