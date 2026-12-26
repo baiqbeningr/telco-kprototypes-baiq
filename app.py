@@ -331,7 +331,7 @@ render_html(
         font-weight: 800;
     }
 
-    /* ---------------- TOMBOL NAVIGASI PIL MEMBULAT (100% ROUNDED!) ---------------- */
+    /* ---------------- TOMBOL NAVIGASI PIL MEMBULAT (KOMPATIBEL STREAMLIT 1.35 - 1.67+) ---------------- */
     div[data-testid="stButton"] button {
         border-radius: 999px !important;
         padding: 0.62rem 1rem !important;
@@ -339,78 +339,117 @@ render_html(
         font-size: 0.87rem !important;
         transition: all 0.22s ease !important;
     }
-    /* Tombol Aktif (kind="primary"): Kuning Telco + Teks Hitam */
-    div[data-testid="stButton"] button[kind="primary"] {
+    /* Tombol Aktif (Primary): Kuning Telco + Teks Hitam */
+    div[data-testid="stButton"] button[kind="primary"],
+    div[data-testid="stButton"] button[data-testid="stBaseButton-primary"],
+    div[data-testid="stButton"] button[data-testid="baseButton-primary"] {
         background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
         color: #0F172A !important;
         border: 1.5px solid #FEF08A !important;
         box-shadow: 0 6px 18px rgba(250, 204, 21, 0.30) !important;
     }
     div[data-testid="stButton"] button[kind="primary"] p,
-    div[data-testid="stButton"] button[kind="primary"] span {
+    div[data-testid="stButton"] button[kind="primary"] span,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] p,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] span,
+    div[data-testid="stButton"] button[data-testid="baseButton-primary"] p {
         color: #0F172A !important;
         font-weight: 800 !important;
     }
-    /* Tombol Tidak Aktif (kind="secondary"): Slate Gelap + Teks Putih */
-    div[data-testid="stButton"] button[kind="secondary"] {
+    /* Tombol Tidak Aktif (Secondary): Slate Gelap + Teks Putih */
+    div[data-testid="stButton"] button[kind="secondary"],
+    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"],
+    div[data-testid="stButton"] button[data-testid="baseButton-secondary"] {
         background: #272D3C !important;
         color: #F8FAFC !important;
-        border: 1px solid rgba(226, 232, 240, 0.20) !important;
+        border: 1px solid rgba(226, 232, 240, 0.22) !important;
     }
     div[data-testid="stButton"] button[kind="secondary"] p,
-    div[data-testid="stButton"] button[kind="secondary"] span {
+    div[data-testid="stButton"] button[kind="secondary"] span,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] p,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] span,
+    div[data-testid="stButton"] button[data-testid="baseButton-secondary"] p {
         color: #F8FAFC !important;
         font-weight: 600 !important;
     }
-    div[data-testid="stButton"] button[kind="secondary"]:hover {
+    div[data-testid="stButton"] button[kind="secondary"]:hover,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover,
+    div[data-testid="stButton"] button[data-testid="baseButton-secondary"]:hover {
         background: #333B4E !important;
         border-color: #FACC15 !important;
         transform: translateY(-2px);
     }
-    div[data-testid="stButton"] button[kind="secondary"]:hover p {
+    div[data-testid="stButton"] button[kind="secondary"]:hover p,
+    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover p {
         color: #FDE047 !important;
     }
 
-    /* ---------------- WORKSPACE KONTEN TERANG (st.container(border=True)) ---------------- */
+    /* ---------------- WORKSPACE KONTEN TERANG (KEYED CONTAINER .st-key-main_workspace) ---------------- */
+    .st-key-main_workspace,
+    div[class*="st-key-main_workspace"],
+    .st-key-empty_workspace,
+    div[class*="st-key-empty_workspace"],
     div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #F8FAFC !important;
-        border: 1.5px solid rgba(250, 204, 21, 0.38) !important;
+        background-color: #F5F6F8 !important;
+        border: 1.5px solid rgba(250, 204, 21, 0.45) !important;
         border-radius: 22px !important;
-        padding: 24px 28px 28px 28px !important;
-        margin-top: 12px !important;
-        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.34) !important;
+        padding: 26px 30px 30px 30px !important;
+        margin-top: 14px !important;
+        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.36) !important;
+        color: #0F172A !important;
+    }
+    /* Cegah padding ganda bila wrapper lama ada di dalam st-key-main_workspace */
+    .st-key-main_workspace div[data-testid="stVerticalBlockBorderWrapper"] {
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+        box-shadow: none !important;
+        background: transparent !important;
     }
     /* Paksa seluruh teks native di dalam workspace terang berwarna gelap tajam */
-    div[data-testid="stVerticalBlockBorderWrapper"] p,
-    div[data-testid="stVerticalBlockBorderWrapper"] li,
-    div[data-testid="stVerticalBlockBorderWrapper"] label,
-    div[data-testid="stVerticalBlockBorderWrapper"] h1,
-    div[data-testid="stVerticalBlockBorderWrapper"] h2,
-    div[data-testid="stVerticalBlockBorderWrapper"] h3,
-    div[data-testid="stVerticalBlockBorderWrapper"] h4 {
+    .st-key-main_workspace p,
+    .st-key-main_workspace li,
+    .st-key-main_workspace label,
+    .st-key-main_workspace h1,
+    .st-key-main_workspace h2,
+    .st-key-main_workspace h3,
+    .st-key-main_workspace h4,
+    .st-key-main_workspace [data-testid="stWidgetLabel"] p,
+    .st-key-main_workspace [data-testid="stRadio"] label p,
+    .st-key-main_workspace [data-testid="stRadio"] div[role="radiogroup"] p {
         color: #0F172A !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] .stCaption,
-    div[data-testid="stVerticalBlockBorderWrapper"] .stCaption p {
+    .st-key-main_workspace .stCaption,
+    .st-key-main_workspace .stCaption p {
         color: #475569 !important;
     }
-    /* Pengecualian untuk tombol primary/secondary & pill warna di dalam workspace terang */
-    div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button[kind="primary"] p {
+    /* Pengecualian warna teks tombol di dalam workspace terang */
+    .st-key-main_workspace div[data-testid="stButton"] button[kind="primary"] p,
+    .st-key-main_workspace div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] p {
         color: #0F172A !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] div[data-testid="stButton"] button[kind="secondary"] p {
+    .st-key-main_workspace div[data-testid="stButton"] button[kind="secondary"] p,
+    .st-key-main_workspace div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] p {
         color: #F8FAFC !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] .stDownloadButton button {
+    .st-key-main_workspace .stDownloadButton button {
         background: #0F172A !important;
         border: 1.5px solid #EAB308 !important;
         border-radius: 999px !important;
         padding: 0.55rem 1.35rem !important;
     }
-    div[data-testid="stVerticalBlockBorderWrapper"] .stDownloadButton button p,
-    div[data-testid="stVerticalBlockBorderWrapper"] .stDownloadButton button span {
+    .st-key-main_workspace .stDownloadButton button p,
+    .st-key-main_workspace .stDownloadButton button span {
         color: #FACC15 !important;
         font-weight: 700 !important;
+    }
+    /* Bungkus grafik Plotly dalam sudut membulat rapi */
+    .st-key-main_workspace [data-testid="stPlotlyChart"] {
+        background: #FFFFFF !important;
+        border: 1px solid #E2E8F0 !important;
+        border-radius: 16px !important;
+        padding: 8px 8px 4px 8px !important;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
     }
 
     /* ---------------- KOMPONEN RINGKAS DI DALAM WORKSPACE ---------------- */
@@ -706,6 +745,14 @@ def set_stage(idx: int):
 # ==============================================================================
 # HELPER UI RINGKAS, SHINY KPI & PLOTLY
 # ==============================================================================
+def workspace_container(key_name: str = "main_workspace"):
+    """Buat wadah konten terang dengan class CSS .st-key-<key_name> (Streamlit >= 1.39)."""
+    try:
+        return st.container(border=True, key=key_name)
+    except TypeError:
+        return st.container(border=True)
+
+
 def fmt_usd(x: float) -> str:
     return f"${x:,.2f}"
 
@@ -1060,7 +1107,7 @@ with st.sidebar:
     )
 
 if FDF.empty:
-    with st.container(border=True):
+    with workspace_container("empty_workspace"):
         st.warning("Tidak ada pelanggan sesuai kombinasi filter. Longgarkan filter pada panel samping.")
     st.stop()
 
@@ -1111,7 +1158,7 @@ for idx, (label_btn, _, _) in enumerate(STAGES):
 # ==============================================================================
 # WORKSPACE TERANG (st.container(border=True) -> SEMUA TEKS GELAP TAJAM!)
 # ==============================================================================
-with st.container(border=True):
+with workspace_container("main_workspace"):
 
     # ------------------------------------------------------------------ TAHAP 01
     if active_idx == 0:
