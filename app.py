@@ -1,10 +1,10 @@
 """
-Telco Customer Churn Intelligence: Segmentasi Data Campuran K-Prototypes
+Telco Customer Churn Intelligence | Segmentasi Data Campuran K-Prototypes
 Tugas Mata Kuliah Data Mining | Departemen Statistika, FSAD ITS
 Disusun oleh: Baiq Bening Rahmadiani (5003241094)
 
 Jalankan notebook `telco_kprototypes_analysis.ipynb` sampai sel terakhir
-agar keempat file artefak terbentuk, lalu jalankan: streamlit run app.py
+agar keempat artefak terbentuk, lalu jalankan: streamlit run app.py
 """
 import html
 import json
@@ -20,14 +20,71 @@ from lifelines import KaplanMeierFitter
 from lifelines.statistics import multivariate_logrank_test
 from plotly.subplots import make_subplots
 
+
+def make_app_favicon():
+    """Buat ikon aplikasi (favicon) bertema Hitam-Kuning Telco secara prosedural."""
+    try:
+        from PIL import Image, ImageDraw
+
+        size = 64
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        draw = ImageDraw.Draw(img)
+        draw.rounded_rectangle([2, 2, 61, 61], radius=16, fill=(15, 18, 26, 255), outline=(250, 204, 21, 255), width=3)
+        # 3 signal bars + center cluster node
+        draw.rounded_rectangle([14, 38, 22, 50], radius=3, fill=(148, 163, 184, 255))
+        draw.rounded_rectangle([27, 27, 36, 50], radius=3, fill=(234, 179, 8, 255))
+        draw.rounded_rectangle([41, 15, 50, 50], radius=3, fill=(250, 204, 21, 255))
+        draw.ellipse([15, 14, 25, 24], fill=(250, 204, 21, 255))
+        return img
+    except Exception:
+        return None
+
+
 st.set_page_config(
     page_title="Telco Churn Intelligence | K-Prototypes",
+    page_icon=make_app_favicon(),
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # ==============================================================================
-# KONSTANTA & SISTEM WARNA KONSISTEN (HYBRID DARK SHELL + LIGHT CONTENT)
+# CUSTOM SVG LOGO (TELCO SIGNAL + CLUSTER PROTOTYPE NODES)
+# ==============================================================================
+LOGO_SVG_HERO = """
+<svg width="54" height="54" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Telco Churn Intelligence Logo">
+  <defs>
+    <linearGradient id="goldGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="50%" stop-color="#FACC15"/>
+      <stop offset="100%" stop-color="#CA8A04"/>
+    </linearGradient>
+    <linearGradient id="darkGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2433"/>
+      <stop offset="100%" stop-color="#0B0E14"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#darkGrad)" stroke="url(#goldGrad)" stroke-width="2.2"/>
+  <path d="M16 44L27 33L37 38L48 21" stroke="url(#goldGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>
+  <rect x="13" y="38" width="8" height="13" rx="3" fill="#64748B"/>
+  <rect x="28" y="29" width="8" height="22" rx="3" fill="#EAB308"/>
+  <rect x="43" y="18" width="8" height="33" rx="3" fill="url(#goldGrad)"/>
+  <circle cx="17" cy="21" r="4.5" fill="url(#goldGrad)"/>
+  <circle cx="17" cy="21" r="8.5" stroke="#FACC15" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.75"/>
+</svg>
+"""
+
+LOGO_SVG_SIDEBAR = """
+<svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#161B26" stroke="#FACC15" stroke-width="2.5"/>
+  <rect x="14" y="38" width="8" height="13" rx="3" fill="#94A3B8"/>
+  <rect x="28" y="28" width="8" height="23" rx="3" fill="#EAB308"/>
+  <rect x="42" y="17" width="8" height="34" rx="3" fill="#FACC15"/>
+  <circle cx="18" cy="20" r="4.5" fill="#FACC15"/>
+</svg>
+"""
+
+# ==============================================================================
+# KONSTANTA & PALET WARNA KONSISTEN
 # ==============================================================================
 BASE = Path(__file__).parent
 FILES = {
@@ -38,26 +95,24 @@ FILES = {
 }
 
 TEXT_DARK = "#0F172A"
-TEXT_MUTED = "#475569"
-GOLD = "#EAB308"          # Kuning Telco utama (kontras tinggi di permukaan terang)
-GOLD_BRIGHT = "#FACC15"   # Kuning cerah untuk aksen di permukaan gelap
+GOLD = "#EAB308"          # Kuning Telco utama (tajam di latar terang)
+GOLD_BRIGHT = "#FACC15"   # Kuning cerah (untuk aksen di latar gelap)
 GOLD_DEEP = "#A16207"
-GRAY_NEUTRAL = "#64748B"  # Abu-abu netral konsisten untuk kategori No / Baseline
+GRAY_NEUTRAL = "#64748B"  # Abu-abu konsisten untuk kategori No / Baseline
 
 # Konsistensi warna global: Yes selalu Kuning, No selalu Abu-abu
 BINARY_COLORS = {"Yes": GOLD, "No": GRAY_NEUTRAL}
 
-# Variasi warna segmen terurut berdasarkan prioritas risiko (konsisten di semua tab)
+# Variasi warna konsisten antar 4 segmen prioritas
 SEGMENT_PALETTE = [
     "#EAB308",  # Prioritas 1: Kuning Telco (Risiko Tertinggi)
-    "#EA580C",  # Prioritas 2: Amber Gelap (Risiko Sedang)
+    "#EA580C",  # Prioritas 2: Amber (Risiko Sedang)
     "#0284C7",  # Prioritas 3: Signal Blue (Risiko Rendah, Nilai Tinggi)
-    "#475569",  # Prioritas 4: Slate Charcoal (Sangat Stabil)
-    "#7C3AED",  # Fallback k > 4
-    "#059669",  # Fallback k > 5
+    "#475569",  # Prioritas 4: Slate (Sangat Stabil)
+    "#7C3AED",
+    "#059669",
 ]
 
-# Skala heatmap terang ke kuning pekat agar teks gelap selalu terbaca jelas
 HEATMAP_GOLD_LIGHT = [
     [0.00, "#F1F5F9"],
     [0.32, "#FEF9C3"],
@@ -69,113 +124,104 @@ BULAN = [6, 12, 24, 36, 48, 60]
 PLOT_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
 # ==============================================================================
-# GLOBAL CSS: SUASANA GELAP MODERN + PANEL TEKS TERANG MUDAH DIBACA
+# GLOBAL CSS: SUASANA GELAP ELEGAN + AREA BACA TERANG & LEGA + TAB ROUNDED
 # ==============================================================================
 st.markdown(
     """
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap');
 
-    :root {
-        --shell-dark: #141821;
-        --shell-deep: #0D1017;
-        --surface-page: #F5F6F8;
-        --surface-card: #FFFFFF;
-        --gold-bright: #FACC15;
-        --gold-rich: #EAB308;
-        --gold-dark: #A16207;
-        --text-dark: #0F172A;
-        --text-body: #334155;
-        --text-muted: #64748B;
-    }
-
     html, body, .stApp {
-        background-color: var(--shell-dark) !important;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
+    /* Suasana luar gelap modern, lembut, dengan aksen glow kuning tipis */
     .stApp {
+        background-color: #161A22 !important;
         background-image:
-            radial-gradient(circle at 10% 0%, rgba(250, 204, 21, 0.12), transparent 34%),
-            radial-gradient(circle at 90% 4%, rgba(234, 179, 8, 0.08), transparent 30%);
+            radial-gradient(circle at 8% 0%, rgba(250, 204, 21, 0.12), transparent 34%),
+            radial-gradient(circle at 92% 4%, rgba(234, 179, 8, 0.08), transparent 28%);
     }
 
     [data-testid="stHeader"] {
-        background: rgba(13, 16, 23, 0.88) !important;
+        background: rgba(17, 20, 28, 0.85) !important;
         backdrop-filter: blur(10px);
     }
 
+    /* Ruang napas lebih lega */
     .block-container {
-        padding-top: 1.35rem !important;
-        padding-bottom: 2.8rem !important;
-        max-width: 1420px;
+        padding-top: 1.8rem !important;
+        padding-bottom: 3.2rem !important;
+        padding-left: 2.2rem !important;
+        padding-right: 2.2rem !important;
+        max-width: 1380px;
     }
 
-    /* ---------------- SIDEBAR GELAP ELEGAN ---------------- */
+    /* ---------------- SIDEBAR GELAP + TEKS TERANG KONTRAS ---------------- */
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #0E1118 0%, #141821 100%) !important;
+        background: linear-gradient(180deg, #0F1219 0%, #151923 100%) !important;
         border-right: 1px solid rgba(250, 204, 21, 0.22);
     }
+    [data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p,
     [data-testid="stSidebar"] label,
     [data-testid="stSidebar"] label p,
-    [data-testid="stSidebar"] .stMarkdown p,
     [data-testid="stSidebar"] .stCaption,
+    [data-testid="stSidebar"] .stCaption p,
     [data-testid="stSidebar"] small {
         color: #E2E8F0 !important;
     }
-    /* Dropdown di sidebar tetap terang supaya opsi tajam dibaca */
     [data-testid="stSidebar"] [data-baseweb="select"] > div {
         background-color: #FFFFFF !important;
-        color: #0F172A !important;
-        border-radius: 10px !important;
         border: 1px solid rgba(250, 204, 21, 0.45) !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stSidebar"] [data-baseweb="select"] input,
+    [data-testid="stSidebar"] [data-baseweb="select"] span {
+        color: #0F172A !important;
     }
     [data-testid="stSidebar"] [data-baseweb="tag"] {
         background-color: #FEF08A !important;
-        color: #0F172A !important;
-        font-weight: 600 !important;
+        border-radius: 8px !important;
     }
     [data-testid="stSidebar"] [data-baseweb="tag"] span {
         color: #0F172A !important;
+        font-weight: 600 !important;
     }
 
-    /* ---------------- KEYFRAME ANIMATIONS ---------------- */
+    /* ---------------- ANIMASI HALUS & SHINY ---------------- */
     @keyframes shinySweep {
-        0%   { transform: translateX(-140%) skewX(-24deg); opacity: 0; }
+        0%   { transform: translateX(-150%) skewX(-24deg); opacity: 0; }
         16%  { opacity: 0.78; }
         50%  { transform: translateX(260%) skewX(-24deg); opacity: 0; }
         100% { transform: translateX(260%) skewX(-24deg); opacity: 0; }
     }
-
     @keyframes goldGradientFlow {
         0%   { background-position: 0% 50%; }
         50%  { background-position: 100% 50%; }
         100% { background-position: 0% 50%; }
     }
-
     @keyframes fadeSlideUp {
-        from { opacity: 0; transform: translateY(12px); }
+        from { opacity: 0; transform: translateY(10px); }
         to   { opacity: 1; transform: translateY(0); }
     }
-
-    @keyframes pulseBeacon {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.70); }
-        50%      { box-shadow: 0 0 0 8px rgba(250, 204, 21, 0); }
+    @keyframes pulseDot {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+        50%      { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); }
     }
 
-    /* ---------------- HERO BANNER (GELAP + KUNING SHINY) ---------------- */
-    .hero-shell {
+    /* ---------------- HERO HEADER (COMPACT, SHINY, ADA LOGO) ---------------- */
+    .hero-card {
         position: relative;
         overflow: hidden;
-        background: linear-gradient(135deg, #0D1017 0%, #171B26 62%, #241F0D 100%);
-        border: 1px solid rgba(250, 204, 21, 0.35);
-        border-radius: 18px;
-        padding: 24px 28px;
-        margin-bottom: 16px;
-        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.40), inset 0 1px 0 rgba(250, 204, 21, 0.25);
-        animation: fadeSlideUp 0.5s ease-out;
+        background: linear-gradient(135deg, #0D1017 0%, #171C28 60%, #241F0D 100%);
+        border: 1px solid rgba(250, 204, 21, 0.36);
+        border-radius: 20px;
+        padding: 22px 28px;
+        margin-bottom: 20px;
+        box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42);
+        animation: fadeSlideUp 0.45s ease-out;
     }
-    .hero-shell::after {
+    .hero-card::after {
         content: "";
         position: absolute;
         top: 0; left: 0;
@@ -184,226 +230,250 @@ st.markdown(
         animation: shinySweep 6s ease-in-out infinite;
         pointer-events: none;
     }
-    .hero-top {
+    .hero-row {
         display: flex;
-        flex-wrap: wrap;
         justify-content: space-between;
         align-items: center;
-        gap: 10px;
-        margin-bottom: 11px;
+        flex-wrap: wrap;
+        gap: 16px;
     }
-    .course-badge {
+    .hero-brand {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+    }
+    .hero-kicker {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 5px 13px;
-        border-radius: 999px;
-        background: rgba(250, 204, 21, 0.14);
-        border: 1px solid rgba(250, 204, 21, 0.45);
-        color: #FDE047;
-        font-size: 0.74rem;
+        font-size: 0.72rem;
         font-weight: 700;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.07em;
         text-transform: uppercase;
+        color: #FDE047;
+        margin-bottom: 4px;
     }
-    .beacon-dot {
-        width: 8px;
-        height: 8px;
+    .pulse-dot {
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
         background: #FACC15;
-        animation: pulseBeacon 2.2s infinite;
-    }
-    .credit-badge {
-        padding: 5px 13px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(226, 232, 240, 0.22);
-        color: #F8FAFC;
-        font-size: 0.80rem;
-        font-weight: 600;
-    }
-    .credit-badge span {
-        color: #FACC15;
-        font-family: 'JetBrains Mono', monospace;
+        animation: pulseDot 2.2s infinite;
     }
     .hero-title {
-        font-size: 2.02rem;
+        font-size: 1.85rem;
         font-weight: 800;
         line-height: 1.15;
-        margin: 0 0 8px 0;
-        background: linear-gradient(90deg, #FFFFFF 0%, #FDE047 46%, #FACC15 72%, #FFFFFF 100%);
+        margin: 0;
+        background: linear-gradient(90deg, #FFFFFF 0%, #FDE047 50%, #FACC15 78%, #FFFFFF 100%);
         background-size: 220% auto;
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        animation: goldGradientFlow 6.5s linear infinite;
+        animation: goldGradientFlow 7s linear infinite;
     }
-    .hero-subtitle {
-        color: #E2E8F0;
-        font-size: 0.94rem;
-        line-height: 1.55;
-        max-width: 980px;
-        margin: 0;
-    }
-
-    /* ---------------- 4-STAGE PIPELINE STEPPER (KARTU TERANG DI ATAS LATAR GELAP) ---------------- */
-    .flow-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 12px;
-        margin-bottom: 16px;
-        animation: fadeSlideUp 0.6s ease-out;
-    }
-    @media (max-width: 900px) {
-        .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    .flow-step {
-        position: relative;
-        overflow: hidden;
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-top: 4px solid #FACC15;
-        border-radius: 12px;
-        padding: 12px 14px;
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
-        transition: transform 0.24s ease, box-shadow 0.24s ease;
-    }
-    .flow-step:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 12px 26px rgba(250, 204, 21, 0.18);
-    }
-    .flow-num {
-        display: inline-block;
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.68rem;
-        font-weight: 800;
-        color: #FACC15;
-        background: #0F172A;
-        padding: 2px 8px;
-        border-radius: 999px;
-        letter-spacing: 0.06em;
-        margin-bottom: 6px;
-    }
-    .flow-title {
-        font-size: 0.88rem;
-        font-weight: 800;
-        color: #0F172A;
-        margin-bottom: 3px;
-    }
-    .flow-desc {
-        font-size: 0.77rem;
-        color: #475569;
-        line-height: 1.42;
-    }
-
-    /* ---------------- TABS BAR GELAP + PANEL KONTEN TERANG ---------------- */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-        background: #0D1017;
-        padding: 6px;
+    .hero-credit {
+        text-align: right;
+        padding: 10px 16px;
         border-radius: 14px;
+        background: rgba(255, 255, 255, 0.05);
         border: 1px solid rgba(250, 204, 21, 0.25);
-        margin-bottom: 14px;
     }
-    .stTabs [data-baseweb="tab"] {
-        border-radius: 10px !important;
-        padding: 10px 18px !important;
-        color: #CBD5E1 !important;
+    .hero-credit-name {
+        font-size: 0.88rem;
+        font-weight: 700;
+        color: #FFFFFF;
+    }
+    .hero-credit-nrp {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.76rem;
+        color: #FACC15;
+        margin-top: 2px;
+    }
+    .hero-flow-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px solid rgba(148, 163, 184, 0.18);
+        font-size: 0.78rem;
+        color: #CBD5E1;
+    }
+    .flow-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(148, 163, 184, 0.20);
+        color: #F1F5F9;
+        font-weight: 600;
+    }
+    .flow-pill b {
+        color: #FACC15;
+        font-family: 'JetBrains Mono', monospace;
+    }
+    .flow-arrow {
+        color: #FACC15;
+        font-weight: 800;
+    }
+
+    /* ---------------- TABS ROUNDED PILLS (ANTI LANCIP, ANTI TEKS GELAP) ---------------- */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 10px !important;
+        background: #0E1118 !important;
+        padding: 8px 10px !important;
+        border-radius: 18px !important;
+        border: 1px solid rgba(250, 204, 21, 0.28) !important;
+        margin-bottom: 18px !important;
+        align-items: center !important;
+    }
+    .stTabs [data-baseweb="tab-highlight"],
+    .stTabs [data-baseweb="tab-border"] {
+        display: none !important;
+        height: 0 !important;
+    }
+    .stTabs button[data-baseweb="tab"] {
+        border-radius: 999px !important;
+        padding: 10px 20px !important;
+        height: auto !important;
+        background: #1B202D !important;
+        border: 1px solid rgba(148, 163, 184, 0.22) !important;
+        transition: all 0.22s ease !important;
+    }
+    /* Paksa teks di dalam tab tidak aktif tetap terang & sangat terbaca */
+    .stTabs button[data-baseweb="tab"] p,
+    .stTabs button[data-baseweb="tab"] span,
+    .stTabs button[data-baseweb="tab"] div {
+        color: #E2E8F0 !important;
         font-weight: 600 !important;
-        font-size: 0.88rem !important;
-        background: transparent !important;
-        border: 1px solid transparent !important;
-        transition: all 0.22s ease;
+        font-size: 0.87rem !important;
     }
-    .stTabs [data-baseweb="tab"]:hover {
-        color: #FFFFFF !important;
-        background: rgba(250, 204, 21, 0.12) !important;
+    .stTabs button[data-baseweb="tab"]:hover {
+        background: rgba(250, 204, 21, 0.14) !important;
+        border-color: rgba(250, 204, 21, 0.55) !important;
+        transform: translateY(-1px);
     }
-    .stTabs [aria-selected="true"] {
+    .stTabs button[data-baseweb="tab"]:hover p,
+    .stTabs button[data-baseweb="tab"]:hover span {
+        color: #FDE047 !important;
+    }
+    .stTabs button[data-baseweb="tab"][aria-selected="true"] {
         background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
+        border-color: #FEF08A !important;
+        box-shadow: 0 6px 18px rgba(250, 204, 21, 0.30) !important;
+    }
+    .stTabs button[data-baseweb="tab"][aria-selected="true"] p,
+    .stTabs button[data-baseweb="tab"][aria-selected="true"] span,
+    .stTabs button[data-baseweb="tab"][aria-selected="true"] div {
         color: #090B10 !important;
         font-weight: 800 !important;
-        box-shadow: 0 6px 16px rgba(250, 204, 21, 0.30);
-    }
-    .stTabs [data-baseweb="tab-highlight"] {
-        display: none !important;
     }
 
-    /* Panel isi setiap Tab berwarna terang dengan teks gelap tajam */
+    /* ---------------- WORKSPACE PANEL TERANG (TEKS GELAP 100% TERBACA) ---------------- */
     .stTabs [data-baseweb="tab-panel"] {
-        background: #F4F5F7 !important;
-        border: 1px solid rgba(250, 204, 21, 0.32);
-        border-radius: 18px;
-        padding: 22px 24px 26px 24px !important;
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.35);
+        background: #F6F7F9 !important;
+        border: 1px solid rgba(250, 204, 21, 0.32) !important;
+        border-radius: 22px !important;
+        padding: 28px 30px 32px 30px !important;
+        box-shadow: 0 22px 48px rgba(0, 0, 0, 0.35) !important;
         color: #0F172A !important;
     }
     .stTabs [data-baseweb="tab-panel"] p,
     .stTabs [data-baseweb="tab-panel"] li,
     .stTabs [data-baseweb="tab-panel"] label,
+    .stTabs [data-baseweb="tab-panel"] span,
     .stTabs [data-baseweb="tab-panel"] h1,
     .stTabs [data-baseweb="tab-panel"] h2,
     .stTabs [data-baseweb="tab-panel"] h3,
     .stTabs [data-baseweb="tab-panel"] h4 {
-        color: #0F172A !important;
+        color: #0F172A;
     }
     .stTabs [data-baseweb="tab-panel"] .stCaption,
     .stTabs [data-baseweb="tab-panel"] .stCaption p {
         color: #475569 !important;
     }
 
-    /* ---------------- STAGE INTRO & NEXT TRANSITION (TERANG + AKSEN HITAM-KUNING) ---------------- */
+    /* ---------------- RINGKASAN POIN-POIN (RINGKAS & LEGA) ---------------- */
     .stage-box {
-        background: linear-gradient(90deg, #FEFCE8 0%, #FFFFFF 55%);
+        background: #FFFFFF;
         border: 1px solid #E2E8F0;
         border-left: 5px solid #0F172A;
-        border-radius: 12px;
-        padding: 14px 18px;
-        margin-bottom: 16px;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-        animation: fadeSlideUp 0.4s ease-out;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 22px;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);
     }
     .stage-kicker {
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.72rem;
         font-weight: 800;
         color: #A16207;
-        text-transform: uppercase;
         letter-spacing: 0.08em;
-        margin-bottom: 4px;
+        text-transform: uppercase;
+        margin-bottom: 6px;
     }
-    .stage-text {
-        font-size: 0.90rem;
-        color: #1E293B !important;
-        line-height: 1.55;
+    .bullet-list {
         margin: 0;
+        padding-left: 18px;
+        font-size: 0.88rem;
+        line-height: 1.62;
+        color: #1E293B;
+    }
+    .bullet-list li {
+        margin-bottom: 3px;
+        color: #1E293B !important;
+    }
+    .bullet-list b {
+        color: #0F172A !important;
+    }
+
+    .insight-strip {
+        background: #FFFBEB;
+        border: 1px solid #FDE68A;
+        border-left: 4px solid #EAB308;
+        border-radius: 12px;
+        padding: 12px 16px;
+        margin-top: 8px;
+        margin-bottom: 18px;
+    }
+    .insight-strip ul {
+        margin: 0;
+        padding-left: 18px;
+        font-size: 0.84rem;
+        line-height: 1.55;
+        color: #1E293B;
     }
 
     .next-box {
-        margin-top: 22px;
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-left: 5px solid #EAB308;
-        border-radius: 12px;
-        padding: 14px 18px;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+        margin-top: 28px;
+        background: #0F1219;
+        border: 1px solid rgba(250, 204, 21, 0.40);
+        border-radius: 14px;
+        padding: 16px 20px;
     }
     .next-label {
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.72rem;
         color: #0F172A;
-        background: #FEF08A;
+        background: #FACC15;
         display: inline-block;
-        padding: 2px 9px;
-        border-radius: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
         font-weight: 800;
-        letter-spacing: 0.06em;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
+        margin-bottom: 8px;
     }
-    .next-copy {
-        font-size: 0.87rem;
-        color: #334155 !important;
-        margin-top: 6px;
-        line-height: 1.52;
+    .next-copy, .next-copy b {
+        font-size: 0.86rem;
+        color: #F1F5F9 !important;
+        line-height: 1.55;
+    }
+    .next-copy b {
+        color: #FDE047 !important;
     }
 
     /* ---------------- SECTION HEADER ---------------- */
@@ -411,7 +481,7 @@ st.markdown(
         display: flex;
         align-items: center;
         gap: 10px;
-        margin: 18px 0 10px 0;
+        margin: 26px 0 12px 0;
     }
     .sec-bar {
         width: 5px;
@@ -420,80 +490,76 @@ st.markdown(
         background: linear-gradient(180deg, #0F172A 0%, #EAB308 100%);
     }
     .sec-title {
-        font-size: 1.10rem;
+        font-size: 1.08rem;
         font-weight: 800;
-        color: #0F172A;
+        color: #0F172A !important;
         margin: 0;
     }
 
-    /* ---------------- SHINY PERSONA CARDS (PUTIH BERSIH + TEKS GELAP) ---------------- */
+    /* ---------------- PERSONA CARDS (2x2 GRID LEGA + SHINY) ---------------- */
     .persona-card {
         position: relative;
         overflow: hidden;
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
-        border-radius: 14px;
-        padding: 16px 18px;
-        height: 100%;
+        border-radius: 16px;
+        padding: 18px 20px;
+        margin-bottom: 16px;
         color: #0F172A;
         box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-        transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
-        animation: fadeSlideUp 0.5s ease-out;
+        transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+        animation: fadeSlideUp 0.45s ease-out;
     }
     .persona-card::after {
         content: "";
         position: absolute;
         top: 0; left: 0;
-        width: 42%; height: 100%;
+        width: 40%; height: 100%;
         background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.16), transparent);
-        animation: shinySweep 6.8s ease-in-out infinite;
+        animation: shinySweep 7s ease-in-out infinite;
         pointer-events: none;
     }
     .persona-card:hover {
-        transform: translateY(-4px);
+        transform: translateY(-3px);
         border-color: #EAB308;
-        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
+        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.11);
+    }
+    .persona-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        margin-bottom: 12px;
     }
     .persona-card h4 {
-        margin: 0 0 8px 0;
-        font-size: 1.00rem;
+        margin: 0;
+        font-size: 1.04rem;
         font-weight: 800;
         color: #0F172A !important;
     }
-    .persona-meta {
-        display: flex;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 6px;
-        margin-bottom: 12px;
-    }
     .pill-tag {
         display: inline-block;
-        padding: 3px 9px;
+        padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.71rem;
+        font-size: 0.70rem;
         font-weight: 800;
         letter-spacing: 0.04em;
         text-transform: uppercase;
+        white-space: nowrap;
     }
-    .pill-sub {
-        font-size: 0.76rem;
-        color: #475569;
-        font-weight: 700;
-    }
-    .persona-stat-row {
+    .persona-stats {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
         margin-bottom: 12px;
-        padding: 10px;
-        border-radius: 10px;
+        padding: 10px 12px;
+        border-radius: 12px;
         background: #F8FAFC;
         border: 1px solid #E2E8F0;
     }
     .pstat-label {
-        font-size: 0.69rem;
-        color: #64748B;
+        font-size: 0.68rem;
+        color: #64748B !important;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
@@ -502,26 +568,32 @@ st.markdown(
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.98rem;
         font-weight: 800;
-        color: #0F172A;
+        color: #0F172A !important;
     }
-    .persona-body {
-        font-size: 0.83rem;
-        line-height: 1.52;
-        color: #334155;
+    .persona-bullets {
+        margin: 0;
+        padding-left: 17px;
+        font-size: 0.84rem;
+        line-height: 1.56;
+        color: #334155 !important;
     }
-    .persona-body b {
-        color: #0F172A;
+    .persona-bullets li {
+        margin-bottom: 4px;
+        color: #334155 !important;
     }
-    .persona-strat {
-        margin-top: 10px;
-        padding-top: 10px;
-        border-top: 1px dashed #CBD5E1;
-        font-size: 0.81rem;
-        line-height: 1.5;
-        color: #1E293B;
+    .persona-bullets b {
+        color: #0F172A !important;
     }
 
     /* Sidebar dark chips */
+    .side-brand {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        padding-bottom: 12px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid rgba(250, 204, 21, 0.20);
+    }
     .side-model-grid {
         display: grid;
         grid-template-columns: 1fr 1fr;
@@ -530,13 +602,13 @@ st.markdown(
     }
     .side-chip {
         background: #1B202C;
-        border: 1px solid rgba(250, 204, 21, 0.24);
-        border-radius: 10px;
-        padding: 8px 10px;
+        border: 1px solid rgba(250, 204, 21, 0.25);
+        border-radius: 11px;
+        padding: 9px 11px;
     }
     .side-chip-k {
-        font-size: 0.68rem;
-        color: #94A3B8;
+        font-size: 0.67rem;
+        color: #94A3B8 !important;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
@@ -544,12 +616,12 @@ st.markdown(
         font-family: 'JetBrains Mono', monospace;
         font-size: 0.96rem;
         font-weight: 700;
-        color: #FACC15;
+        color: #FACC15 !important;
     }
     .legend-card {
         background: #1B202C;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        border-radius: 11px;
         padding: 10px 12px;
         margin-top: 8px;
         font-size: 0.78rem;
@@ -559,7 +631,7 @@ st.markdown(
         align-items: center;
         gap: 8px;
         margin: 5px 0;
-        color: #E2E8F0;
+        color: #F1F5F9 !important;
     }
     .swatch {
         width: 11px;
@@ -569,15 +641,18 @@ st.markdown(
         flex-shrink: 0;
     }
 
-    /* Download button & expander polish */
+    /* Download button & expander */
     .stDownloadButton button {
-        background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%) !important;
+        background: #0F172A !important;
         color: #FACC15 !important;
         font-weight: 700 !important;
-        border: 1px solid #EAB308 !important;
-        border-radius: 10px !important;
-        padding: 0.55rem 1.2rem !important;
+        border: 1.5px solid #EAB308 !important;
+        border-radius: 999px !important;
+        padding: 0.55rem 1.35rem !important;
         transition: transform 0.2s ease, box-shadow 0.2s ease !important;
+    }
+    .stDownloadButton button p {
+        color: #FACC15 !important;
     }
     .stDownloadButton button:hover {
         transform: translateY(-2px);
@@ -587,12 +662,13 @@ st.markdown(
     [data-testid="stExpander"] {
         background: #FFFFFF !important;
         border: 1px solid #E2E8F0 !important;
-        border-radius: 12px !important;
+        border-radius: 14px !important;
+        margin-top: 12px;
     }
 
     .footer-bar {
-        margin-top: 26px;
-        padding-top: 14px;
+        margin-top: 24px;
+        padding: 14px 4px 0 4px;
         border-top: 1px solid rgba(250, 204, 21, 0.22);
         display: flex;
         justify-content: space-between;
@@ -652,7 +728,7 @@ DF["Segmen"] = DF["Cluster"].map(LABEL)
 
 
 # ==============================================================================
-# KOMPONEN HELPER VISUAL, ANIMASI ANGKA & PLOTLY CRISP LIGHT-SURFACE
+# HELPER KOMPONEN RINGKAS, SHINY KPI & PLOTLY
 # ==============================================================================
 def fmt_usd(x: float) -> str:
     return f"${x:,.2f}"
@@ -665,16 +741,22 @@ def section_header(title: str):
     )
 
 
-def stage_intro(kicker: str, text: str):
+def stage_bullets(kicker: str, bullets: list):
+    items = "".join(f"<li>{b}</li>" for b in bullets)
     st.markdown(
         f"""
         <div class="stage-box">
             <div class="stage-kicker">{html.escape(kicker)}</div>
-            <p class="stage-text">{text}</p>
+            <ul class="bullet-list">{items}</ul>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+
+def insight_bullets(bullets: list):
+    items = "".join(f"<li>{b}</li>" for b in bullets)
+    st.markdown(f'<div class="insight-strip"><ul>{items}</ul></div>', unsafe_allow_html=True)
 
 
 def next_transition(label: str, copy: str):
@@ -689,11 +771,16 @@ def next_transition(label: str, copy: str):
     )
 
 
-def render_animated_kpis(cards_data: list, height: int = 160):
-    """
-    Merender KPI Cards terang beraksen Hitam-Kuning dengan teks gelap tajam,
-    efek shiny sweep diagonal, dan animasi angka count-up JavaScript.
-    """
+def shorten_strategy(strategy_text: str) -> str:
+    """Ambil inti strategi pertama agar kartu persona tetap ringkas dan tidak padat."""
+    parts = [p.strip() for p in strategy_text.split(".") if p.strip()]
+    if len(parts) <= 2:
+        return strategy_text
+    return ". ".join(parts[:2]) + "."
+
+
+def render_animated_kpis(cards_data: list, height: int = 158):
+    """Render KPI Card terang dengan aksen Hitam-Kuning, efek shiny, dan animasi angka count-up."""
     payload = json.dumps(cards_data)
     cols = len(cards_data)
     html_block = f"""
@@ -713,7 +800,7 @@ def render_animated_kpis(cards_data: list, height: int = 160):
       .kpi-grid {{
         display: grid;
         grid-template-columns: repeat({cols}, minmax(0, 1fr));
-        gap: 14px;
+        gap: 16px;
       }}
       @media (max-width: 780px) {{
         .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
@@ -723,18 +810,18 @@ def render_animated_kpis(cards_data: list, height: int = 160):
         overflow: hidden;
         background: linear-gradient(160deg, #FFFFFF 0%, #FFFDF5 100%);
         border: 1px solid #E2E8F0;
-        border-radius: 15px;
-        padding: 16px 18px 15px 18px;
-        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+        border-radius: 16px;
+        padding: 16px 18px;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
         transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
         opacity: 0;
         transform: translateY(10px);
-        animation: cardIn 0.52s ease forwards;
+        animation: cardIn 0.5s ease forwards;
       }}
       .kpi-card:hover {{
         transform: translateY(-4px);
         border-color: #EAB308;
-        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.14), 0 0 0 2px rgba(250, 204, 21, 0.28);
+        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.13), 0 0 0 2px rgba(250, 204, 21, 0.26);
       }}
       .kpi-card::before {{
         content: "";
@@ -769,7 +856,7 @@ def render_animated_kpis(cards_data: list, height: int = 160):
         margin-bottom: 10px;
       }}
       .kpi-label {{
-        font-size: 0.73rem;
+        font-size: 0.72rem;
         font-weight: 800;
         text-transform: uppercase;
         letter-spacing: 0.06em;
@@ -777,7 +864,7 @@ def render_animated_kpis(cards_data: list, height: int = 160):
       }}
       .kpi-pill {{
         font-family: 'JetBrains Mono', monospace;
-        font-size: 0.65rem;
+        font-size: 0.64rem;
         font-weight: 700;
         padding: 3px 8px;
         border-radius: 999px;
@@ -787,15 +874,15 @@ def render_animated_kpis(cards_data: list, height: int = 160):
       }}
       .kpi-val {{
         font-family: 'JetBrains Mono', monospace;
-        font-size: 1.85rem;
+        font-size: 1.82rem;
         font-weight: 800;
         letter-spacing: -0.03em;
         line-height: 1.15;
         color: #0F172A;
-        margin-bottom: 8px;
+        margin-bottom: 7px;
       }}
       .kpi-sub {{
-        font-size: 0.79rem;
+        font-size: 0.78rem;
         color: #334155;
         font-weight: 600;
         white-space: nowrap;
@@ -862,8 +949,8 @@ def render_animated_kpis(cards_data: list, height: int = 160):
     components.html(html_block, height=height, scrolling=False)
 
 
-def show(fig, height: int = 380, legend_top: bool = True):
-    """Render grafik Plotly berlatar putih bersih dengan teks gelap tajam dan tooltip Hitam-Kuning."""
+def show(fig, height: int = 385, legend_top: bool = True):
+    """Render grafik Plotly berlatar putih bersih, teks gelap tajam, dan hover detail Hitam-Kuning."""
     fig.update_layout(
         height=height,
         template="plotly_white",
@@ -871,7 +958,7 @@ def show(fig, height: int = 380, legend_top: bool = True):
         plot_bgcolor="#FAFAFA",
         font=dict(family="Inter, sans-serif", size=12, color=TEXT_DARK),
         title=dict(font=dict(size=14, color=TEXT_DARK), x=0.02, xanchor="left"),
-        margin=dict(l=18, r=18, t=58, b=24),
+        margin=dict(l=20, r=20, t=58, b=28),
         legend_title_text="",
         hoverlabel=dict(
             bgcolor="#0F172A",
@@ -899,7 +986,7 @@ def show(fig, height: int = 380, legend_top: bool = True):
                 y=1.01,
                 xanchor="right",
                 x=1.0,
-                bgcolor="rgba(255,255,255,0.8)",
+                bgcolor="rgba(255,255,255,0.85)",
                 font=dict(size=11, color="#0F172A"),
             )
         )
@@ -907,27 +994,30 @@ def show(fig, height: int = 380, legend_top: bool = True):
 
 
 # ==============================================================================
-# SIDEBAR: KONTROL FILTER, PARAMETER MODEL & LEGENDA WARNA KONSISTEN
+# SIDEBAR: BRAND LOGO, FILTER, PARAMETER MODEL & LEGENDA WARNA
 # ==============================================================================
 with st.sidebar:
     st.markdown(
-        """
-        <div style="padding:4px 0 10px 0;">
-            <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#FACC15;
-                        letter-spacing:0.10em;font-weight:700;">TELCO ANALYTICS SUITE</div>
-            <div style="font-size:1.12rem;font-weight:800;color:#F8FAFC;margin-top:2px;">
-                Kontrol & Parameter
+        f"""
+        <div class="side-brand">
+            {LOGO_SVG_SIDEBAR}
+            <div>
+                <div style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;color:#FACC15;
+                            letter-spacing:0.10em;font-weight:700;">TELCO INTEL</div>
+                <div style="font-size:1.02rem;font-weight:800;color:#FFFFFF;line-height:1.2;">
+                    K-Prototypes Lab
+                </div>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    f_contract = st.multiselect("Tipe Kontrak (Contract)", sorted(DF["Contract"].unique()), default=sorted(DF["Contract"].unique()))
+    f_contract = st.multiselect("Tipe Kontrak", sorted(DF["Contract"].unique()), default=sorted(DF["Contract"].unique()))
     f_internet = st.multiselect(
-        "Layanan Internet (InternetService)", sorted(DF["InternetService"].unique()), default=sorted(DF["InternetService"].unique())
+        "Layanan Internet", sorted(DF["InternetService"].unique()), default=sorted(DF["InternetService"].unique())
     )
-    f_senior = st.multiselect("Status Lansia (SeniorCitizen)", ["No", "Yes"], default=["No", "Yes"])
+    f_senior = st.multiselect("Senior Citizen", ["No", "Yes"], default=["No", "Yes"])
     f_segmen = st.multiselect("Segmen Klaster", [LABEL[c] for c in ORDER], default=[LABEL[c] for c in ORDER])
 
     FDF = DF[
@@ -939,20 +1029,20 @@ with st.sidebar:
 
     st.markdown(
         f"""
-        <div class="side-chip" style="margin-top:6px;">
-            <div class="side-chip-k">Populasi Aktif pada Filter</div>
-            <div class="side-chip-v" style="font-size:1.18rem;">{len(FDF):,} <span style="font-size:0.76rem;color:#CBD5E1;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
+        <div class="side-chip" style="margin-top:8px;">
+            <div class="side-chip-k">Populasi Tampil</div>
+            <div class="side-chip-v" style="font-size:1.15rem;">{len(FDF):,} <span style="font-size:0.76rem;color:#CBD5E1;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    st.caption("Filter memengaruhi Tahap 01 dan Tahap 03. Tahap 02 dan Tahap 04 menggunakan data penuh.")
+    st.caption("Berlaku untuk Tab 01 dan Tab 03.")
 
     st.divider()
     st.markdown(
         """
-        <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#FACC15;
-                    letter-spacing:0.08em;font-weight:700;">KONFIGURASI K-PROTOTYPES</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#FACC15;
+                    letter-spacing:0.08em;font-weight:700;">MODEL AKTIF</div>
         """,
         unsafe_allow_html=True,
     )
@@ -960,12 +1050,12 @@ with st.sidebar:
         f"""
         <div class="side-model-grid">
             <div class="side-chip"><div class="side-chip-k">Klaster (k)</div><div class="side-chip-v">{ART['final_k']}</div></div>
-            <div class="side-chip"><div class="side-chip-k">Bobot Gamma</div><div class="side-chip-v">{ART['final_gamma']}</div></div>
-            <div class="side-chip"><div class="side-chip-k">Inisialisasi</div><div class="side-chip-v">{ART['final_init']}</div></div>
+            <div class="side-chip"><div class="side-chip-k">Gamma</div><div class="side-chip-v">{ART['final_gamma']}</div></div>
+            <div class="side-chip"><div class="side-chip-k">Init</div><div class="side-chip-v">{ART['final_init']}</div></div>
             <div class="side-chip"><div class="side-chip-k">Silhouette</div><div class="side-chip-v">{ART['final_silhouette']:.4f}</div></div>
         </div>
         <div class="side-chip" style="margin-top:8px;">
-            <div class="side-chip-k">Cost Akhir (Jarak Huang Total)</div>
+            <div class="side-chip-k">Cost Total (Huang)</div>
             <div class="side-chip-v">{ART['final_cost']:,.2f}</div>
         </div>
         """,
@@ -975,13 +1065,13 @@ with st.sidebar:
     st.divider()
     st.markdown(
         """
-        <div style="font-family:'JetBrains Mono',monospace;font-size:0.72rem;color:#FACC15;
-                    letter-spacing:0.08em;font-weight:700;">STANDAR WARNA KATEGORI</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#FACC15;
+                    letter-spacing:0.08em;font-weight:700;">STANDAR WARNA</div>
         <div class="legend-card">
-            <div class="legend-row"><span class="swatch" style="background:#EAB308;"></span><span><b>Yes / Prioritas 1</b> (Kuning Telco)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#64748B;"></span><span><b>No / Baseline</b> (Abu-abu Netral)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#EA580C;"></span><span><b>Prioritas 2</b> (Amber Gelap)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#0284C7;"></span><span><b>Prioritas 3</b> (Signal Blue)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#EAB308;"></span><span><b>Yes / Prioritas 1</b> (Kuning)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#64748B;"></span><span><b>No / Baseline</b> (Abu-abu)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#EA580C;"></span><span><b>Prioritas 2</b> (Amber)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#0284C7;"></span><span><b>Prioritas 3</b> (Biru)</span></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -990,70 +1080,51 @@ with st.sidebar:
     st.divider()
     st.markdown(
         """
-        <div style="font-size:0.76rem;color:#CBD5E1;line-height:1.5;">
+        <div style="font-size:0.75rem;color:#CBD5E1;line-height:1.5;">
             <div style="color:#FACC15;font-weight:700;">Tugas Mata Kuliah Data Mining</div>
             <div>Departemen Statistika, FSAD ITS</div>
             <div style="margin-top:6px;color:#FFFFFF;font-weight:700;">Baiq Bening Rahmadiani</div>
-            <div style="font-family:'JetBrains Mono',monospace;color:#FDE047;">NRP 5003241094</div>
+            <div style="font-family:'JetBrains Mono',monospace;color:#FDE047;">5003241094</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 if FDF.empty:
-    st.warning("Tidak ada pelanggan yang memenuhi kombinasi filter saat ini. Longgarkan filter pada panel samping.")
+    st.warning("Tidak ada pelanggan sesuai filter saat ini. Longgarkan filter pada panel samping.")
     st.stop()
 
 
 # ==============================================================================
-# HERO BANNER & ALUR ANALISIS 4 TAHAP
+# COMPACT HERO BANNER DENGAN LOGO & RINGKASAN ALUR
 # ==============================================================================
 st.markdown(
-    """
-    <div class="hero-shell">
-        <div class="hero-top">
-            <div class="course-badge">
-                <span class="beacon-dot"></span>
-                <span>Tugas Mata Kuliah Data Mining | Departemen Statistika ITS</span>
+    f"""
+    <div class="hero-card">
+        <div class="hero-row">
+            <div class="hero-brand">
+                {LOGO_SVG_HERO}
+                <div>
+                    <div class="hero-kicker">
+                        <span class="pulse-dot"></span>
+                        <span>Tugas Mata Kuliah Data Mining | Departemen Statistika ITS</span>
+                    </div>
+                    <h1 class="hero-title">Telco Customer Churn Intelligence</h1>
+                </div>
             </div>
-            <div class="credit-badge">
-                Baiq Bening Rahmadiani <span>(5003241094)</span>
+            <div class="hero-credit">
+                <div class="hero-credit-name">Baiq Bening Rahmadiani</div>
+                <div class="hero-credit-nrp">NRP 5003241094</div>
             </div>
         </div>
-        <h1 class="hero-title">Telco Customer Churn Intelligence</h1>
-        <p class="hero-subtitle">
-            Sistem segmentasi pelanggan telekomunikasi berbasis algoritma <b>K-Prototypes</b> untuk data campuran
-            (numerik dan kategorik). Klaster dibentuk sepenuhnya secara <i>unsupervised</i> tanpa melibatkan label
-            <b>Churn</b>, lalu divalidasi secara eksternal terhadap dampak pendapatan, kurva daya tahan
-            (<i>Kaplan-Meier</i>), dan kalkulator jarak Huang secara <i>real-time</i>.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-st.markdown(
-    """
-    <div class="flow-grid">
-        <div class="flow-step">
-            <div class="flow-num">TAHAP 01</div>
-            <div class="flow-title">Diagnosis Bisnis & Data</div>
-            <div class="flow-desc">Audit kualitas data, pemetaan Monthly Revenue at Risk, Simpson's Paradox, dan seleksi 10 fitur inti.</div>
-        </div>
-        <div class="flow-step">
-            <div class="flow-num">TAHAP 02</div>
-            <div class="flow-title">Kalibrasi K-Prototypes</div>
-            <div class="flow-desc">Penentuan jumlah klaster (k), uji Gower Silhouette, sensitivitas bobot gamma, dan Cao vs Huang.</div>
-        </div>
-        <div class="flow-step">
-            <div class="flow-num">TAHAP 03</div>
-            <div class="flow-title">Segmen & Daya Tahan</div>
-            <div class="flow-desc">Validasi eksternal churn, profil prototipe 4 persona, kurva Kaplan-Meier, dan daftar target retensi.</div>
-        </div>
-        <div class="flow-step">
-            <div class="flow-num">TAHAP 04</div>
-            <div class="flow-title">Simulasi Jarak Huang</div>
-            <div class="flow-desc">Klasifikasi profil pelanggan baru dengan pemecahan jarak numerik vs kategorik secara transparan.</div>
+        <div class="hero-flow-line">
+            <span class="flow-pill"><b>01</b> Audit &amp; EDA</span>
+            <span class="flow-arrow">&rarr;</span>
+            <span class="flow-pill"><b>02</b> Kalibrasi K-Prototypes</span>
+            <span class="flow-arrow">&rarr;</span>
+            <span class="flow-pill"><b>03</b> Segmen &amp; Survival</span>
+            <span class="flow-arrow">&rarr;</span>
+            <span class="flow-pill"><b>04</b> Simulator Jarak Huang</span>
         </div>
     </div>
     """,
@@ -1062,22 +1133,24 @@ st.markdown(
 
 tab1, tab2, tab3, tab4 = st.tabs(
     [
-        "01 | Diagnosis Bisnis & EDA",
-        "02 | Kalibrasi Model K-Prototypes",
-        "03 | Profil Segmen & Survival",
-        "04 | Simulator Jarak Huang",
+        "01 | Diagnosis & EDA",
+        "02 | Kalibrasi Model",
+        "03 | Segmen & Survival",
+        "04 | Simulator Jarak",
     ]
 )
 
 # ==============================================================================
-# TAB 1: DIAGNOSIS BISNIS & EDA
+# TAB 1: DIAGNOSIS & EDA
 # ==============================================================================
 with tab1:
-    stage_intro(
-        "TAHAP 01 : DIAGNOSIS SKALA MASALAH & POLA DATA CAMPURAN",
-        "Sebelum membentuk segmen, kita memetakan skala kebocoran pendapatan bulanan (MRR), mengungkap anomali "
-        "<b>Simpson's Paradox</b> pada layanan tambahan, dan mengidentifikasi hotspot churn utama. Seluruh visualisasi "
-        "menggunakan kode warna konsisten: <b>Kuning</b> untuk kategori <b>Yes / Churn</b> dan <b>Abu-abu</b> untuk <b>No / Bertahan</b>.",
+    stage_bullets(
+        "TAHAP 01 : DIAGNOSIS SKALA CHURN & POLA DATA CAMPURAN",
+        [
+            "<b>Tujuan:</b> Mengukur dampak pendapatan bulanan (MRR) dan memetakan pemicu churn sebelum klastering.",
+            "<b>Prinsip Unsupervised:</b> Label <b>Churn</b> tidak masuk ke model K-Prototypes; khusus untuk validasi eksternal.",
+            "<b>Kode Warna:</b> <b>Kuning</b> selalu menandai <b>Yes / Churn</b>, dan <b>Abu-abu</b> menandai <b>No / Bertahan</b>.",
+        ],
     )
 
     churn_rate = FDF["Churn_Flag"].mean() * 100
@@ -1096,7 +1169,7 @@ with tab1:
                 "decimals": 0,
                 "prefix": "",
                 "suffix": "",
-                "sub": f"{int(FDF['Churn_Flag'].sum()):,} pelanggan teridentifikasi churn",
+                "sub": f"{int(FDF['Churn_Flag'].sum()):,} pelanggan berstatus churn",
                 "accent": "#0F172A",
                 "badge": "POPULASI",
             },
@@ -1106,28 +1179,28 @@ with tab1:
                 "decimals": 2,
                 "prefix": "",
                 "suffix": "%",
-                "sub": f"{delta_bl:+.2f} pp dibanding baseline {BASELINE:.2f}%",
+                "sub": f"{delta_bl:+.2f} pp vs baseline {BASELINE:.2f}%",
                 "accent": "#EAB308",
                 "badge": "CHURN = YES",
             },
             {
-                "label": "Monthly Revenue at Risk",
+                "label": "Revenue at Risk / Bln",
                 "target": round(float(risk), 2),
                 "decimals": 2,
                 "prefix": "$",
                 "suffix": "",
                 "sub": f"{risk_pct:.2f}% dari total MRR {fmt_usd(mrr)}",
                 "accent": "#EA580C",
-                "badge": "DAMPAK MRR",
+                "badge": "MRR RISK",
             },
             {
-                "label": "Rata-rata Tagihan (Churn)",
+                "label": "Avg Tagihan (Churn)",
                 "target": round(float(avg_yes), 2) if pd.notna(avg_yes) else None,
                 "fallback_text": "-",
                 "decimals": 2,
                 "prefix": "$",
                 "suffix": "",
-                "sub": f"vs {fmt_usd(avg_no)} pada pelanggan bertahan" if pd.notna(avg_no) else "Tidak ada data pembanding",
+                "sub": f"vs {fmt_usd(avg_no)} (bertahan)" if pd.notna(avg_no) else "-",
                 "accent": "#0284C7",
                 "badge": "PER BULAN",
             },
@@ -1135,15 +1208,15 @@ with tab1:
         height=158,
     )
 
-    section_header("Fenomena Simpson's Paradox pada Jumlah Add-Ons")
+    section_header("Simpson's Paradox pada Jumlah Add-Ons")
     mode = st.radio(
-        "Pilih cakupan populasi untuk membandingkan efek pengganggu (InternetService):",
+        "Cakupan populasi:",
         ["Khusus Pelanggan Internet", "Semua Pelanggan"],
         horizontal=True,
     )
     base = FDF[FDF["InternetService"] != "No"] if mode == "Khusus Pelanggan Internet" else FDF
     if base.empty:
-        st.info("Tidak ada pelanggan internet pada kombinasi filter aktif.")
+        st.info("Tidak ada pelanggan internet pada filter aktif.")
     else:
         sp = (
             base.groupby("Total_AddOns")
@@ -1168,31 +1241,32 @@ with tab1:
                 customdata=np.stack([sp["Jumlah"], sp["Churn_Count"], sp["Avg_MC"]], axis=-1),
                 hovertemplate=(
                     "<b>Total Add-Ons: %{x} layanan</b><br>"
-                    "Tingkat Churn: <b>%{y:.2f}%</b><br>"
-                    "Pelanggan Churn: %{customdata[1]:,.0f} dari %{customdata[0]:,.0f} orang<br>"
-                    "Rata-rata Tagihan: $%{customdata[2]:,.2f}/bln"
+                    "Churn Rate: <b>%{y:.2f}%</b><br>"
+                    "Churn: %{customdata[1]:,.0f} / %{customdata[0]:,.0f} pelanggan<br>"
+                    "Avg Tagihan: $%{customdata[2]:,.2f}/bln"
                     "<extra></extra>"
                 ),
             )
         )
         fig.update_layout(
-            title=f"Tingkat Churn berdasarkan Total_AddOns ({mode})",
-            xaxis_title="Jumlah Add-Ons Aktif (0 sampai 6)",
+            title=f"Churn Rate per Jumlah Add-Ons ({mode})",
+            xaxis_title="Total_AddOns (0 sampai 6)",
             yaxis_title="Churn Rate (%)",
             yaxis_range=[0, max(float(sp["Churn"].max()) * 1.18, 10)],
         )
         fig.update_xaxes(dtick=1)
-        show(fig, 370, legend_top=False)
+        show(fig, 360, legend_top=False)
 
         no_net = DF[DF["InternetService"] == "No"]
-        st.caption(
-            f"Pada populasi gabungan, kelompok 0 add-on bercampur dengan {len(no_net):,} pelanggan tanpa internet "
-            f"(churn {no_net['Churn_Flag'].mean() * 100:.1f}%) sehingga terlihat rendah. Begitu difokuskan khusus "
-            "pelanggan internet, kelompok 0 add-on justru mencetak churn tertinggi lalu turun konsisten seiring bertambahnya layanan."
+        insight_bullets(
+            [
+                f"<b>Data gabungan bias:</b> 0 add-on tampak aman (21,4%) karena campur {len(no_net):,} pelanggan tanpa internet (churn {no_net['Churn_Flag'].mean() * 100:.1f}%).",
+                "<b>Khusus internet:</b> 0 add-on justru paling rawan (<b>52,2%</b>) dan turun konsisten ke <b>5,3%</b> pada 6 add-on.",
+            ]
         )
 
-    section_header("Deteksi Dua Hotspot Retensi Utama")
-    c1, c2 = st.columns([1.35, 1])
+    section_header("Dua Hotspot Retensi Utama")
+    c1, c2 = st.columns([1.35, 1], gap="large")
     with c1:
         hm_rate = FDF.pivot_table(index="Contract", columns="PaymentMethod", values="Churn_Flag", aggfunc="mean") * 100
         hm_cnt = FDF.pivot_table(index="Contract", columns="PaymentMethod", values="Churn_Flag", aggfunc="size").reindex_like(hm_rate).fillna(0)
@@ -1217,15 +1291,15 @@ with tab1:
                     "<b>Kontrak: %{y}</b><br>"
                     "Metode Bayar: %{x}<br>"
                     "Churn Rate: <b>%{z:.2f}%</b><br>"
-                    "Jumlah Pelanggan: %{customdata[0]:,.0f} orang<br>"
+                    "Populasi: %{customdata[0]:,.0f} orang<br>"
                     "MRR at Risk: $%{customdata[1]:,.2f}/bln"
                     "<extra></extra>"
                 ),
                 colorbar=dict(title="Churn (%)", tickfont=dict(color="#1E293B")),
             )
         )
-        fig.update_layout(title="Heatmap Hotspot: Contract vs PaymentMethod")
-        show(fig, 385, legend_top=False)
+        fig.update_layout(title="Hotspot 1: Contract vs PaymentMethod")
+        show(fig, 375, legend_top=False)
 
     with c2:
         it = (
@@ -1235,7 +1309,7 @@ with tab1:
             .reset_index()
         )
         if it.empty:
-            st.info("Tidak ada pelanggan internet pada kombinasi filter aktif.")
+            st.info("Tidak ada pelanggan internet pada filter aktif.")
         else:
             it["Churn_Rate"] *= 100
             fig = go.Figure()
@@ -1257,96 +1331,60 @@ with tab1:
                             "<b>Internet: %{x}</b><br>"
                             f"TechSupport: <b>{status}</b><br>"
                             "Churn Rate: <b>%{y:.2f}%</b><br>"
-                            "Pelanggan Churn: %{customdata[1]:,.0f} dari %{customdata[0]:,.0f} orang"
+                            "Churn: %{customdata[1]:,.0f} / %{customdata[0]:,.0f} orang"
                             "<extra></extra>"
                         ),
                     )
                 )
             fig.update_layout(
                 barmode="group",
-                title="Dampak TechSupport per Jenis Internet",
+                title="Hotspot 2: InternetService vs TechSupport",
                 xaxis_title="InternetService",
                 yaxis_title="Churn Rate (%)",
                 yaxis_range=[0, max(float(it["Churn_Rate"].max()) * 1.22, 10)],
             )
-            show(fig, 385, legend_top=True)
+            show(fig, 375, legend_top=True)
 
-    section_header("Sebaran Tiga Fitur Numerik Inti (Churn: Yes = Kuning, No = Abu-abu)")
-    cols = st.columns(3)
-    for col, var in zip(cols, NUM_COLS):
-        with col:
-            fig = go.Figure()
-            for status in ["No", "Yes"]:
-                sub_vals = FDF.loc[FDF["Churn"] == status, var]
+    with st.expander("Lihat Distribusi 3 Fitur Numerik & Ringkasan Audit 10 Fitur"):
+        cols = st.columns(3, gap="medium")
+        for col, var in zip(cols, NUM_COLS):
+            with col:
+                fig = go.Figure()
+                for status in ["No", "Yes"]:
+                    sub_vals = FDF.loc[FDF["Churn"] == status, var]
+                    xbins = dict(start=-0.5, end=6.5, size=1) if var == "Total_AddOns" else None
+                    unit = "" if var == "Total_AddOns" else (" bln" if var == "tenure" else " USD")
+                    fig.add_trace(
+                        go.Histogram(
+                            x=sub_vals,
+                            name=f"Churn: {status}",
+                            histnorm="percent",
+                            opacity=0.72 if status == "Yes" else 0.55,
+                            marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.4)),
+                            xbins=xbins,
+                            nbinsx=None if var == "Total_AddOns" else 26,
+                            hovertemplate=f"<b>{var}: %{{x}}{unit}</b><br>Churn = <b>{status}</b><br>Proporsi: <b>%{{y:.2f}}%</b><extra></extra>",
+                        )
+                    )
+                fig.update_layout(barmode="overlay", title=var, xaxis_title=var, yaxis_title="%")
                 if var == "Total_AddOns":
-                    xbins = dict(start=-0.5, end=6.5, size=1)
-                    ht = (
-                        f"<b>{var}: %{{x}}</b><br>"
-                        f"Churn = <b>{status}</b><br>"
-                        "Proporsi: <b>%{y:.2f}%</b><extra></extra>"
-                    )
-                else:
-                    xbins = None
-                    unit = " bln" if var == "tenure" else " USD"
-                    ht = (
-                        f"<b>{var}: %{{x}}{unit}</b><br>"
-                        f"Churn = <b>{status}</b><br>"
-                        "Proporsi: <b>%{y:.2f}%</b><extra></extra>"
-                    )
-                fig.add_trace(
-                    go.Histogram(
-                        x=sub_vals,
-                        name=f"Churn: {status}",
-                        histnorm="percent",
-                        opacity=0.72 if status == "Yes" else 0.55,
-                        marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.4)),
-                        xbins=xbins,
-                        nbinsx=None if var == "Total_AddOns" else 28,
-                        hovertemplate=ht,
-                    )
-                )
-            fig.update_layout(
-                barmode="overlay",
-                title=f"Distribusi {var}",
-                xaxis_title=var,
-                yaxis_title="Proporsi (%)",
-            )
-            if var == "Total_AddOns":
-                fig.update_xaxes(dtick=1)
-            show(fig, 315, legend_top=True)
+                    fig.update_xaxes(dtick=1)
+                show(fig, 290, legend_top=True)
 
-    with st.expander("Dokumentasi Audit Data & Seleksi 10 Fitur Unsupervised"):
         st.markdown(
             f"""
-**Audit Kualitas Data**
-- Dimensi penuh: **7.043 baris x 21 kolom** dengan **0 duplikat** `customerID`.
-- `TotalCharges` semula terbaca sebagai string dengan **11 baris spasi kosong** pada pelanggan ber-`tenure = 0`. Seluruhnya dikonversi ke numerik lalu diisi **0** tanpa membuang observasi.
-- Selisih `TotalCharges - (tenure x MonthlyCharges)` berkorelasi **r = 0,9996**, sehingga tidak dilakukan penghapusan outlier IQR dan `TotalCharges` dikeluarkan dari jarak Euclidean agar tidak terhitung ganda.
-- `SeniorCitizen` dikonversi menjadi label kategorik `No`/`Yes`, sementara `Total_AddOns` (0 sampai 6) dihitung sebelum rekode `No internet service` menjadi `No`.
-
-**10 Fitur Inti untuk K-Prototypes**
-- **3 Numerik (z-score populasi `ddof=0`):** `{', '.join(NUM_COLS)}`
+**Ringkasan Audit & Seleksi Fitur (10 Fitur Inti)**
+- **Data Cleaning:** 7.043 baris, 0 duplikat `customerID`, 11 spasi kosong di `TotalCharges` (`tenure = 0`) diisi `0`.
+- **3 Numerik (z-score `ddof=0`):** `{', '.join(NUM_COLS)}`
 - **7 Kategorik:** `{', '.join(CAT_COLS)}`
-
-**Variabel yang Dikeluarkan secara Unsupervised**
-| Variabel | Alasan Eliminasi |
-|---|---|
-| `customerID` | Identitas unik pelanggan, tidak bermakna sebagai jarak |
-| `Churn` | Variabel target bisnis, dipisahkan khusus untuk validasi eksternal |
-| `TotalCharges` | Multikolinear hampir sempurna dengan `tenure x MonthlyCharges` (r = 0,9996) |
-| `gender` | Distribusi seimbang 50:50 dan bukan pembeda paket produk |
-| `PhoneService` | Varians sangat rendah (90,3% pelanggan menjawab `Yes`) |
-| `MultipleLines` | Bergantung secara struktural pada `PhoneService` dan tercermin pada `MonthlyCharges` |
-| 6 kolom add-on | Diringkas menjadi `Total_AddOns` agar rasio numerik vs kategorik tetap seimbang |
-| `Charge_Shock_Ratio` | Rata-rata identik antara bertahan (1,002) dan churn (1,003), tanpa daya pembeda |
+- **Dikeluarkan:** `customerID` (ID), `Churn` (validasi eksternal), `TotalCharges` ($r = 0,9996$), `gender` (50:50), `PhoneService` (90,3% Yes), `MultipleLines` (redundan), 6 add-on (diringkas ke `Total_AddOns`), `Charge_Shock_Ratio` (tanpa daya pembeda).
 """
         )
 
     next_transition(
-        "KESIMPULAN TAHAP 01 -> LANJUT KE TAHAP 02",
-        "Pelanggan churn memiliki tagihan bulanan lebih tinggi dari rata-rata bertahan dan terkonsentrasi pada kontrak bulanan, "
-        "Electronic check, serta Fiber optic tanpa dukungan teknis. Selanjutnya, pada <b>Tahap 02</b> kita mengkalibrasi "
-        "jumlah klaster (k), bobot gamma, dan metode inisialisasi K-Prototypes dari 10 fitur terpilih.",
+        "LANJUT KE TAHAP 02 : KALIBRASI MODEL",
+        "Hotspot churn terkumpul pada kontrak bulanan, Electronic check, dan Fiber optic tanpa TechSupport. "
+        "Klik tab <b>02 | Kalibrasi Model</b> untuk melihat pemilihan jumlah klaster (k), bobot gamma, dan metode inisialisasi.",
     )
 
 
@@ -1355,15 +1393,17 @@ with tab1:
 # ==============================================================================
 with tab2:
     fk = ART["final_k"]
-    stage_intro(
-        "TAHAP 02 : KALIBRASI PARAMETER K-PROTOTYPES (k, GAMMA, DAN INISIALISASI)",
-        "Pemilihan konfigurasi klaster dilakukan secara sistematis melalui kombinasi <b>Metode Elbow (Cost)</b>, "
-        "<b>Gower Silhouette</b> khusus data campuran (sampel n = 2.000), uji sensitivitas bobot <b>gamma</b> "
-        "antara komponen numerik dan kategorik, serta perbandingan stabilitas inisialisasi <b>Cao vs Huang</b>.",
+    stage_bullets(
+        "TAHAP 02 : PENENTUAN PARAMETER OPTIMAL K-PROTOTYPES",
+        [
+            "<b>Pemilihan k:</b> Gabungan Elbow Curve (Cost), Gower Silhouette (sampel n = 2.000), dan parsimoni bisnis.",
+            "<b>Uji Gamma:</b> Mengukur stabilitas klaster saat bobot kategorik diubah dari 0,25 hingga 2,0.",
+            "<b>Inisialisasi:</b> Membandingkan stabilitas hasil metode <b>Cao</b> vs <b>Huang</b>.",
+        ],
     )
 
-    section_header("Eksperimen 1: Evaluasi Jumlah Klaster (k = 2 sampai 6, gamma = 0.5, Init Cao)")
-    c1, c2 = st.columns(2)
+    section_header("Eksperimen 1: Elbow Curve vs Gower Silhouette (k = 2 sampai 6)")
+    c1, c2 = st.columns(2, gap="large")
     with c1:
         penurunan = K_EVAL["Penurunan_Cost_%"].fillna(0)
         fig = go.Figure(
@@ -1376,7 +1416,7 @@ with tab2:
                 name="Cost",
                 customdata=np.stack([penurunan, K_EVAL["Min_Cluster_Pct"]], axis=-1),
                 hovertemplate=(
-                    "<b>Jumlah Klaster: k = %{x}</b><br>"
+                    "<b>k = %{x}</b><br>"
                     "Total Cost: <b>%{y:,.2f}</b><br>"
                     "Penurunan Cost: %{customdata[0]:.2f}%<br>"
                     "Klaster Terkecil: %{customdata[1]:.2f}%"
@@ -1393,15 +1433,15 @@ with tab2:
                 showarrow=True,
                 arrowhead=2,
                 arrowcolor="#0F172A",
-                ax=48,
-                ay=-42,
+                ax=46,
+                ay=-40,
                 bgcolor="#0F172A",
                 bordercolor=GOLD_BRIGHT,
                 font=dict(color=GOLD_BRIGHT, size=11),
             )
-        fig.update_layout(title="Elbow Curve (Cost K-Prototypes)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Cost")
+        fig.update_layout(title="Elbow Curve (Total Cost)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Cost")
         fig.update_xaxes(dtick=1)
-        show(fig, 380, legend_top=False)
+        show(fig, 370, legend_top=False)
 
     with c2:
         fig = go.Figure(
@@ -1414,10 +1454,10 @@ with tab2:
                 name="Gower Silhouette",
                 customdata=np.stack([K_EVAL["Min_Cluster_Pct"], K_EVAL["Churn_Spread_%"]], axis=-1),
                 hovertemplate=(
-                    "<b>Jumlah Klaster: k = %{x}</b><br>"
+                    "<b>k = %{x}</b><br>"
                     "Gower Silhouette: <b>%{y:.4f}</b><br>"
                     "Klaster Terkecil: %{customdata[0]:.2f}%<br>"
-                    "Rentang Churn (Post-hoc): %{customdata[1]:.2f} pp"
+                    "Rentang Churn: %{customdata[1]:.2f} pp"
                     "<extra></extra>"
                 ),
             )
@@ -1430,39 +1470,24 @@ with tab2:
                 showarrow=True,
                 arrowhead=2,
                 arrowcolor="#0F172A",
-                ax=48,
-                ay=42,
+                ax=46,
+                ay=40,
                 bgcolor="#0F172A",
                 bordercolor=GOLD_BRIGHT,
                 font=dict(color=GOLD_BRIGHT, size=11),
             )
-        fig.update_layout(title="Gower Silhouette Score (Sampel n = 2.000)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Silhouette")
+        fig.update_layout(title="Gower Silhouette (n = 2.000)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Silhouette")
         fig.update_xaxes(dtick=1)
-        show(fig, 380, legend_top=False)
+        show(fig, 370, legend_top=False)
 
-    st.dataframe(
-        K_EVAL.style.format(
-            {
-                "Cost": "{:,.2f}",
-                "Gower_Silhouette": "{:.4f}",
-                "Min_Cluster_Pct": "{:.2f}",
-                "Churn_Min_%": "{:.2f}",
-                "Churn_Max_%": "{:.2f}",
-                "Churn_Spread_%": "{:.2f}",
-                "Penurunan_Cost_%": "{:.2f}",
-            },
-            na_rep="-",
-        ),
-        width="stretch",
-        hide_index=True,
-    )
-    st.caption(
-        "Meskipun k = 5 menghasilkan Gower Silhouette sedikit lebih tinggi (0,1896) daripada k = 4 (0,1736), "
-        "laju penurunan cost mulai melandai setelah k = 4 (12,8% turun ke 8,7%). Pemilihan k = 4 menjaga parsimoni "
-        "serta menghasilkan struktur kuadran 2x2 yang bersih dan langsung operasional bagi tim retensi."
+    insight_bullets(
+        [
+            "<b>Siku Elbow di k = 4:</b> Penurunan cost melandai dari 12,8% (k = 4) menjadi 8,7% (k = 5).",
+            "<b>Parsimoni bisnis:</b> Meski silhouette k = 5 sedikit lebih tinggi (0,1896 vs 0,1736), k = 4 membentuk 4 kuadran aksi yang lebih bersih.",
+        ]
     )
 
-    section_header(f"Eksperimen 2: Sensitivitas Bobot Gamma (k = {fk}, Init Cao)")
+    section_header(f"Eksperimen 2: Sensitivitas Gamma (k = {fk}, Init Cao)")
     gcao = G_EVAL[G_EVAL["init"] == "Cao"].sort_values("gamma")
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(
@@ -1476,9 +1501,9 @@ with tab2:
             textfont=dict(color=TEXT_DARK, size=11),
             customdata=np.stack([gcao["Churn_Min_%"], gcao["Churn_Max_%"], gcao["Min_Cluster_Pct"]], axis=-1),
             hovertemplate=(
-                "<b>Bobot Gamma: %{x}</b><br>"
+                "<b>Gamma: %{x}</b><br>"
                 "Rentang Churn: <b>%{y:.2f} pp</b><br>"
-                "Churn Min - Max: %{customdata[0]:.2f}% s.d. %{customdata[1]:.2f}%<br>"
+                "Min - Max: %{customdata[0]:.2f}% s.d. %{customdata[1]:.2f}%<br>"
                 "Klaster Terkecil: %{customdata[2]:.2f}%"
                 "<extra></extra>"
             ),
@@ -1495,9 +1520,9 @@ with tab2:
             marker=dict(size=10, color="#FFFFFF", line=dict(color="#0F172A", width=2.5)),
             customdata=gcao["Cost"],
             hovertemplate=(
-                "<b>Bobot Gamma: %{x}</b><br>"
+                "<b>Gamma: %{x}</b><br>"
                 "Gower Silhouette: <b>%{y:.4f}</b><br>"
-                "Cost Total: %{customdata:,.2f}"
+                "Total Cost: %{customdata:,.2f}"
                 "<extra></extra>"
             ),
         ),
@@ -1505,64 +1530,76 @@ with tab2:
     )
     fig.update_yaxes(title_text="Rentang Churn (pp)", secondary_y=False, range=[0, float(gcao["Churn_Spread_%"].max()) * 1.24])
     fig.update_yaxes(title_text="Gower Silhouette", secondary_y=True)
-    fig.update_layout(title="Stabilitas Pemisahan Churn vs Kenaikan Gower Silhouette pada Variasi Gamma", xaxis_title="Bobot Gamma")
-    show(fig, 400, legend_top=True)
-    st.caption(
-        "Gower Silhouette naik mengikuti gamma karena jarak Gower memberi bobot 7/10 pada atribut kategorik. "
-        "Rentang churn bertahan sangat stabil (43,6 hingga 44,3 pp), sehingga gamma = 0,5 dipilih sesuai panduan "
-        "Huang (1997) agar fitur numerik dan kategorik berkontribusi seimbang."
-    )
+    fig.update_layout(title="Stabilitas Rentang Churn vs Gower Silhouette", xaxis_title="Bobot Gamma")
+    show(fig, 385, legend_top=True)
 
-    section_header("Eksperimen 3: Validasi Inisialisasi Cao vs Huang (gamma = 0.5)")
     init_tbl = G_EVAL[G_EVAL["gamma"] == 0.5][
         ["init", "Cost", "Gower_Silhouette", "Churn_Min_%", "Churn_Max_%", "Churn_Spread_%", "Min_Cluster_Pct"]
     ]
-    st.dataframe(
-        init_tbl.style.format(
-            {
-                "Cost": "{:,.4f}",
-                "Gower_Silhouette": "{:.4f}",
-                "Churn_Min_%": "{:.2f}",
-                "Churn_Max_%": "{:.2f}",
-                "Churn_Spread_%": "{:.2f}",
-                "Min_Cluster_Pct": "{:.2f}",
-            }
-        ),
-        width="stretch",
-        hide_index=True,
+    d_cost = abs(init_tbl["Cost"].diff().iloc[-1]) if len(init_tbl) == 2 else 0.0
+    insight_bullets(
+        [
+            "<b>Gamma = 0,5 optimal:</b> Rentang churn stabil (43,6 hingga 44,3 pp); kenaikan silhouette mengikuti bobot 7/10 kategorik pada Gower.",
+            f"<b>Cao vs Huang identik:</b> Selisih cost hanya <b>{d_cost:,.4f}</b> dengan silhouette sama; Cao dipilih karena deterministik.",
+        ]
     )
-    if len(init_tbl) == 2:
-        d_cost = abs(init_tbl["Cost"].diff().iloc[-1])
-        st.info(
-            f"Selisih cost antara Cao dan Huang hanya {d_cost:,.4f} dengan Gower Silhouette identik dan rentang churn "
-            "yang praktis sama. Hasil klaster terbukti tidak bergantung pada titik awal; Cao dipilih karena "
-            "berbasis densitas, deterministik, dan mudah direproduksi."
+
+    with st.expander("Lihat Tabel Lengkap Evaluasi k dan Cao vs Huang"):
+        st.markdown("**Tabel Evaluasi k = 2 sampai 6**")
+        st.dataframe(
+            K_EVAL.style.format(
+                {
+                    "Cost": "{:,.2f}",
+                    "Gower_Silhouette": "{:.4f}",
+                    "Min_Cluster_Pct": "{:.2f}",
+                    "Churn_Min_%": "{:.2f}",
+                    "Churn_Max_%": "{:.2f}",
+                    "Churn_Spread_%": "{:.2f}",
+                    "Penurunan_Cost_%": "{:.2f}",
+                },
+                na_rep="-",
+            ),
+            width="stretch",
+            hide_index=True,
+        )
+        st.markdown("**Perbandingan Inisialisasi Cao vs Huang (gamma = 0,5)**")
+        st.dataframe(
+            init_tbl.style.format(
+                {
+                    "Cost": "{:,.4f}",
+                    "Gower_Silhouette": "{:.4f}",
+                    "Churn_Min_%": "{:.2f}",
+                    "Churn_Max_%": "{:.2f}",
+                    "Churn_Spread_%": "{:.2f}",
+                    "Min_Cluster_Pct": "{:.2f}",
+                }
+            ),
+            width="stretch",
+            hide_index=True,
         )
 
     next_transition(
-        "KESIMPULAN TAHAP 02 -> LANJUT KE TAHAP 03",
-        f"Konfigurasi optimal terkunci pada <b>k = {fk}, gamma = {ART['final_gamma']}, inisialisasi {ART['final_init']}</b> "
-        "dengan kestabilan tinggi lintas skenario. Pada <b>Tahap 03</b>, kita membedah profil keempat persona, "
-        "dampak MRR masing-masing segmen, dan dinamika daya tahan pelanggan dari waktu ke waktu.",
+        "LANJUT KE TAHAP 03 : PROFIL SEGMEN & SURVIVAL",
+        f"Model final terkunci pada <b>k = {fk}, gamma = {ART['final_gamma']}, init = {ART['final_init']}</b>. "
+        "Klik tab <b>03 | Segmen & Survival</b> untuk melihat 4 persona bisnis, dampak MRR, dan kurva Kaplan-Meier.",
     )
 
 
 # ==============================================================================
-# TAB 3: PROFIL SEGMEN, PERSONA & SURVIVAL
+# TAB 3: SEGMEN & SURVIVAL
 # ==============================================================================
 with tab3:
-    stage_intro(
-        "TAHAP 03 : PROFIL PROTOTIPE, VALIDASI EKSTERNAL CHURN & ANALISIS DAYA TAHAN",
-        "Setelah model final terbentuk tanpa melibatkan label Churn, tahap ini menerjemahkan prototipe numerik dan "
-        "modus kategorik menjadi <b>4 Persona Bisnis</b> yang terurut dari risiko tertinggi (Kuning) hingga paling stabil "
-        "(Slate), dilengkapi analisis <b>Kaplan-Meier</b> dan ekspor daftar target retensi.",
+    stage_bullets(
+        "TAHAP 03 : PROFIL 4 PERSONA, DAMPAK REVENUE & DAYA TAHAN",
+        [
+            "<b>Validasi Eksternal:</b> Klaster diurutkan dari risiko churn tertinggi (<b>Prioritas 1 - Kuning</b>) ke paling stabil.",
+            "<b>Dimensi Waktu:</b> Kurva <b>Kaplan-Meier</b> menunjukkan bulan kritis penurunan retensi tiap segmen.",
+            "<b>Aksi Langsung:</b> Daftar pelanggan aktif berisiko tinggi tersedia untuk diunduh dalam format CSV.",
+        ],
     )
 
     if len(FDF) < len(DF):
-        st.info(
-            "Filter panel samping sedang aktif: ukuran, rata-rata, modus, dan churn di bawah menampilkan subpopulasi "
-            "terfilter, sedangkan label persona, tingkat prioritas, dan strategi merujuk pada prototipe model penuh."
-        )
+        st.info("Filter panel samping aktif: metrik mencerminkan subpopulasi terfilter, label persona merujuk model penuh.")
 
     valid = (
         FDF.groupby("Cluster")
@@ -1581,126 +1618,57 @@ with tab3:
     valid["Risk"] = valid["Risk"].fillna(0)
     show_order = [c for c in ORDER if c in valid.index]
 
-    section_header("Kartu Persona Klaster (Diurutkan dari Prioritas Retensi Tertinggi)")
-    cards = st.columns(min(len(show_order), 4))
-    for i, c in enumerate(show_order):
-        info, v = PERSONA[c], valid.loc[c]
-        modes = FDF[FDF["Cluster"] == c][CAT_COLS].mode().iloc[0]
-        delta = v["Churn"] - BASELINE
-        pill_text_color = "#0F172A" if COLOR[c] == GOLD else "#FFFFFF"
-        val_accent = GOLD_DEEP if COLOR[c] == GOLD else COLOR[c]
-        with cards[i % len(cards)]:
-            st.markdown(
-                f"""
-                <div class="persona-card" style="border-top: 5px solid {COLOR[c]};">
-                    <h4>K{c} | {html.escape(info['persona'])}</h4>
-                    <div class="persona-meta">
-                        <span class="pill-tag" style="background:{COLOR[c]};color:{pill_text_color};">Prioritas {info['prioritas']}</span>
-                        <span class="pill-sub">{html.escape(info['risiko'])}</span>
-                    </div>
-                    <div class="persona-stat-row">
-                        <div>
-                            <div class="pstat-label">Churn Rate</div>
-                            <div class="pstat-val" style="color:{val_accent};">{v['Churn']:.1f}%</div>
+    # Bento Grid 2x2 agar kartu persona lega dan mudah dibaca
+    section_header("Kartu Persona Klaster (Layout 2x2)")
+    for row_start in range(0, len(show_order), 2):
+        row_items = show_order[row_start : row_start + 2]
+        cols = st.columns(len(row_items), gap="large")
+        for col, c in zip(cols, row_items):
+            info, v = PERSONA[c], valid.loc[c]
+            modes = FDF[FDF["Cluster"] == c][CAT_COLS].mode().iloc[0]
+            delta = v["Churn"] - BASELINE
+            pill_text = "#0F172A" if COLOR[c] == GOLD else "#FFFFFF"
+            val_acc = GOLD_DEEP if COLOR[c] == GOLD else COLOR[c]
+            with col:
+                st.markdown(
+                    f"""
+                    <div class="persona-card" style="border-top: 5px solid {COLOR[c]};">
+                        <div class="persona-top">
+                            <h4>K{c} | {html.escape(info['persona'])}</h4>
+                            <span class="pill-tag" style="background:{COLOR[c]};color:{pill_text};">Prioritas {info['prioritas']}</span>
                         </div>
-                        <div>
-                            <div class="pstat-label">MRR at Risk</div>
-                            <div class="pstat-val">{fmt_usd(v['Risk'])}</div>
+                        <div class="persona-stats">
+                            <div>
+                                <div class="pstat-label">Churn Rate</div>
+                                <div class="pstat-val" style="color:{val_acc};">{v['Churn']:.1f}%</div>
+                            </div>
+                            <div>
+                                <div class="pstat-label">MRR at Risk</div>
+                                <div class="pstat-val">{fmt_usd(v['Risk'])}</div>
+                            </div>
+                            <div>
+                                <div class="pstat-label">Populasi</div>
+                                <div class="pstat-val">{int(v['N']):,} <span style="font-size:0.74rem;color:#64748B;">({v['N']/len(FDF)*100:.0f}%)</span></div>
+                            </div>
                         </div>
+                        <ul class="persona-bullets">
+                            <li><b>Profil Numerik:</b> tenure {v['Tenure']:.1f} bln, tagihan ${v['Monthly']:.2f}/bln, {v['AddOns']:.1f} add-on ({delta:+.1f} pp vs baseline).</li>
+                            <li><b>Modus Dominan:</b> {html.escape(str(modes['Contract']))} | {html.escape(str(modes['InternetService']))} | {html.escape(str(modes['PaymentMethod']))}.</li>
+                            <li><b>Fokus Aksi:</b> {html.escape(shorten_strategy(info['strategi']))}</li>
+                        </ul>
                     </div>
-                    <div class="persona-body">
-                        <b>Populasi:</b> {int(v['N']):,} pelanggan ({v['N'] / len(FDF) * 100:.1f}%) | {delta:+.1f} pp vs baseline<br>
-                        <b>Rata-rata:</b> tenure {v['Tenure']:.1f} bln, ${v['Monthly']:.2f}/bln, {v['AddOns']:.2f} add-on<br>
-                        <b>Modus:</b> {html.escape(str(modes['Contract']))}, {html.escape(str(modes['InternetService']))}, {html.escape(str(modes['PaymentMethod']))}
-                    </div>
-                    <div class="persona-strat">
-                        <b style="color:{val_accent};">Rekomendasi Strategi:</b> {html.escape(info['strategi'])}
-                    </div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-    section_header("Perbandingan Profil Numerik & Sebaran 2D Antar Segmen")
-    c1, c2 = st.columns(2)
-    with c1:
-        z_df = FDF[NUM_COLS].sub(NUM_MEANS).div(NUM_STDS).assign(Cluster=FDF["Cluster"]).groupby("Cluster").mean()
-        orig_df = FDF.groupby("Cluster")[NUM_COLS].mean()
-        fig = go.Figure()
-        for c in show_order:
-            z_vals = [float(z_df.loc[c, col]) for col in NUM_COLS]
-            o_vals = [float(orig_df.loc[c, col]) for col in NUM_COLS]
-            fig.add_trace(
-                go.Scatter(
-                    x=NUM_COLS,
-                    y=z_vals,
-                    mode="lines+markers",
-                    name=LABEL[c],
-                    line=dict(color=COLOR[c], width=3),
-                    marker=dict(size=9, color="#FFFFFF", line=dict(color=COLOR[c], width=2.5)),
-                    customdata=o_vals,
-                    hovertemplate=(
-                        f"<b>{LABEL[c]}</b><br>"
-                        "Fitur: %{x}<br>"
-                        "Rata-rata Z-Score: <b>%{y:+.3f} SD</b><br>"
-                        "Rata-rata Satuan Asli: <b>%{customdata:,.2f}</b>"
-                        "<extra></extra>"
-                    ),
+                    """,
+                    unsafe_allow_html=True,
                 )
-            )
-        fig.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
-        fig.update_layout(title="Snake Plot: Profil Z-Score Fitur Numerik", xaxis_title="Fitur Numerik", yaxis_title="Rata-rata Z-Score (SD)")
-        show(fig, 420, legend_top=True)
 
-    with c2:
-        samp = FDF.sample(min(len(FDF), 3000), random_state=42)
-        fig = go.Figure()
-        for c in show_order:
-            sub_s = samp[samp["Cluster"] == c]
-            if sub_s.empty:
-                continue
-            fig.add_trace(
-                go.Scatter(
-                    x=sub_s["tenure"],
-                    y=sub_s["MonthlyCharges"],
-                    mode="markers",
-                    name=LABEL[c],
-                    marker=dict(size=6.5, opacity=0.68, color=COLOR[c], line=dict(color="rgba(15,23,42,0.22)", width=0.4)),
-                    customdata=np.stack(
-                        [
-                            sub_s["customerID"],
-                            sub_s["Contract"],
-                            sub_s["InternetService"],
-                            sub_s["Total_AddOns"],
-                            sub_s["Churn"],
-                        ],
-                        axis=-1,
-                    ),
-                    hovertemplate=(
-                        f"<b>{LABEL[c]}</b><br>"
-                        "Customer ID: %{customdata[0]}<br>"
-                        "Tenure: <b>%{x} bulan</b> | Tagihan: <b>$%{y:.2f}/bln</b><br>"
-                        "Kontrak: %{customdata[1]} | Internet: %{customdata[2]}<br>"
-                        "Add-Ons: %{customdata[3]} | Churn: <b>%{customdata[4]}</b>"
-                        "<extra></extra>"
-                    ),
-                )
-            )
-        fig.update_layout(
-            title=f"Sebaran 2D: tenure vs MonthlyCharges (Sampel {len(samp):,})",
-            xaxis_title="Tenure (Bulan)",
-            yaxis_title="Monthly Charges ($)",
-        )
-        show(fig, 420, legend_top=True)
-
-    section_header("Validasi Eksternal: Tingkat Churn & Konsentrasi Revenue at Risk")
+    section_header("Validasi Eksternal: Churn Rate & Konsentrasi MRR at Risk")
     vplot = valid.loc[show_order].reset_index()
     vplot["Segmen"] = vplot["Cluster"].map(LABEL)
     total_risk_filtered = float(vplot["Risk"].sum())
     vplot["Risk_Share"] = np.where(total_risk_filtered > 0, vplot["Risk"] / total_risk_filtered * 100, 0.0)
     vplot["Delta_BL"] = vplot["Churn"] - BASELINE
 
-    c1, c2 = st.columns(2)
+    c1, c2 = st.columns(2, gap="large")
     with c1:
         fig = go.Figure(
             go.Bar(
@@ -1714,8 +1682,8 @@ with tab3:
                 hovertemplate=(
                     "<b>%{x}</b><br>"
                     "Churn Rate: <b>%{y:.2f}%</b><br>"
-                    "Selisih vs Baseline: %{customdata[1]:+.2f} pp<br>"
-                    "Ukuran Segmen: %{customdata[0]:,.0f} pelanggan"
+                    "Vs Baseline: %{customdata[1]:+.2f} pp<br>"
+                    "Populasi: %{customdata[0]:,.0f} pelanggan"
                     "<extra></extra>"
                 ),
             )
@@ -1728,12 +1696,12 @@ with tab3:
             annotation_font=dict(color="#0F172A"),
         )
         fig.update_layout(
-            title="Perbandingan Churn Rate (%) per Klaster",
+            title="Churn Rate (%) per Segmen",
             xaxis_title="",
             yaxis_title="Churn Rate (%)",
             yaxis_range=[0, max(float(vplot["Churn"].max()) * 1.24, 10)],
         )
-        show(fig, 395, legend_top=False)
+        show(fig, 380, legend_top=False)
 
     with c2:
         fig = go.Figure(
@@ -1748,21 +1716,21 @@ with tab3:
                 hovertemplate=(
                     "<b>%{x}</b><br>"
                     "MRR at Risk: <b>$%{y:,.2f}/bln</b><br>"
-                    "Porsi dari Total Risk: <b>%{customdata[1]:.1f}%</b><br>"
-                    "Total MRR Segmen: $%{customdata[0]:,.2f}/bln"
+                    "Porsi Risk: <b>%{customdata[1]:.1f}%</b><br>"
+                    "Total MRR: $%{customdata[0]:,.2f}/bln"
                     "<extra></extra>"
                 ),
             )
         )
         fig.update_layout(
-            title="Konsentrasi Monthly Revenue at Risk ($) per Klaster",
+            title="Monthly Revenue at Risk ($) per Segmen",
             xaxis_title="",
             yaxis_title="USD / Bulan",
             yaxis_range=[0, max(float(vplot["Risk"].max()) * 1.24, 100)],
         )
-        show(fig, 395, legend_top=False)
+        show(fig, 380, legend_top=False)
 
-    section_header("Analisis Daya Tahan Pelanggan (Kaplan-Meier Survival Curve)")
+    section_header("Kurva Daya Tahan Kaplan-Meier Antar Segmen")
     fig = go.Figure()
     surv_rows = []
     for c in show_order:
@@ -1803,13 +1771,13 @@ with tab3:
         surv_rows.append(row)
 
     fig.update_layout(
-        title="Peluang Tetap Berlangganan Sepanjang Tenure (Bulan)",
+        title="Peluang Bertahan Pelanggan (%) Sepanjang Tenure",
         xaxis_title="Tenure (Bulan)",
         yaxis_title="Survival Probability (%)",
         yaxis_range=[0, 105],
         hovermode="x unified",
     )
-    show(fig, 440, legend_top=True)
+    show(fig, 420, legend_top=True)
 
     if FDF["Cluster"].nunique() >= 2:
         lr = multivariate_logrank_test(FDF["tenure"], FDF["Cluster"], FDF["Churn_Flag"])
@@ -1818,91 +1786,151 @@ with tab3:
         render_animated_kpis(
             [
                 {
-                    "label": "Multivariate Log-Rank Stat",
+                    "label": "Log-Rank Statistic",
                     "target": round(float(lr.test_statistic), 2),
                     "decimals": 2,
                     "prefix": "",
                     "suffix": "",
-                    "sub": f"Derajat bebas (df) = {lr.degrees_of_freedom} | Signifikan kuat",
+                    "sub": f"df = {lr.degrees_of_freedom} | Perbedaan signifikan",
                     "accent": "#EAB308",
-                    "badge": "UJI SURVIVAL",
+                    "badge": "SURVIVAL",
                 },
                 {
-                    "label": "p-value Uji Log-Rank",
+                    "label": "p-value Log-Rank",
                     "target": None,
                     "fallback_text": "< 1e-300" if lr.p_value == 0 else f"{lr.p_value:.2e}",
-                    "sub": "Kurva survival antar segmen berbeda nyata secara statistik",
+                    "sub": "Kurva antar klaster berbeda nyata (alpha = 0,05)",
                     "accent": "#0284C7",
-                    "badge": "ALPHA = 0.05",
+                    "badge": "SIGNIFIKAN",
                 },
                 {
-                    "label": "Konsentrasi Risk (Prioritas 1)",
+                    "label": "Porsi Risk Prioritas 1",
                     "target": round(top_risk_share, 1),
                     "decimals": 1,
                     "prefix": "",
                     "suffix": "%",
-                    "sub": f"Dari seluruh MRR berisiko berasal dari K{top_cluster}",
+                    "sub": f"Dari total MRR berisiko berasal dari K{top_cluster}",
                     "accent": "#EA580C",
                     "badge": f"KLASTER K{top_cluster}",
                 },
             ],
-            height=152,
+            height=150,
         )
-    else:
-        st.info("Uji Log-Rank memerlukan minimal dua segmen aktif pada filter.")
 
-    surv_df = pd.DataFrame(surv_rows)
-    st.dataframe(
-        surv_df.style.format({f"Bulan {b}": "{:.1%}" for b in BULAN}, na_rep="- (di luar data)"),
-        width="stretch",
-        hide_index=True,
-    )
-    st.caption(
-        "Catatan metodologis: Karena `tenure` ikut menjadi fitur clustering, perbedaan ekstrem antara kelompok "
-        "Pendatang Baru dan Loyalis bersifat sebagian struktural (selection/immortal time bias). Fokuskan analisis "
-        "pada perbandingan segmen dengan rentang tenure sebanding. Sel bertanda '-' melebihi tenure maksimum klaster."
+    insight_bullets(
+        [
+            "<b>Periode kritis:</b> Segmen Prioritas 1 anjlok paling curam (median survival 29 bulan; ~30% pergi di 12 bulan pertama).",
+            "<b>Catatan bias:</b> Karena <code>tenure</code> masuk fitur clustering, bandingkan segmen pada rentang tenure setara (mis. antar Pendatang Baru).",
+        ]
     )
 
-    section_header("Daftar Target Retensi: Pelanggan Aktif pada Segmen Risiko Tertinggi")
+    with st.expander("Lihat Snake Plot, Scatter 2D & Tabel Milestone Survival"):
+        c1, c2 = st.columns(2, gap="large")
+        with c1:
+            z_df = FDF[NUM_COLS].sub(NUM_MEANS).div(NUM_STDS).assign(Cluster=FDF["Cluster"]).groupby("Cluster").mean()
+            orig_df = FDF.groupby("Cluster")[NUM_COLS].mean()
+            fig = go.Figure()
+            for c in show_order:
+                z_vals = [float(z_df.loc[c, col]) for col in NUM_COLS]
+                o_vals = [float(orig_df.loc[c, col]) for col in NUM_COLS]
+                fig.add_trace(
+                    go.Scatter(
+                        x=NUM_COLS,
+                        y=z_vals,
+                        mode="lines+markers",
+                        name=LABEL[c],
+                        line=dict(color=COLOR[c], width=3),
+                        marker=dict(size=9, color="#FFFFFF", line=dict(color=COLOR[c], width=2.5)),
+                        customdata=o_vals,
+                        hovertemplate=(
+                            f"<b>{LABEL[c]}</b><br>"
+                            "Fitur: %{x}<br>"
+                            "Z-Score: <b>%{y:+.3f} SD</b><br>"
+                            "Rata-rata Asli: <b>%{customdata:,.2f}</b>"
+                            "<extra></extra>"
+                        ),
+                    )
+                )
+            fig.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
+            fig.update_layout(title="Snake Plot (Z-Score Numerik)", xaxis_title="Fitur", yaxis_title="Z-Score (SD)")
+            show(fig, 380, legend_top=True)
+
+        with c2:
+            samp = FDF.sample(min(len(FDF), 3000), random_state=42)
+            fig = go.Figure()
+            for c in show_order:
+                sub_s = samp[samp["Cluster"] == c]
+                if sub_s.empty:
+                    continue
+                fig.add_trace(
+                    go.Scatter(
+                        x=sub_s["tenure"],
+                        y=sub_s["MonthlyCharges"],
+                        mode="markers",
+                        name=LABEL[c],
+                        marker=dict(size=6, opacity=0.65, color=COLOR[c], line=dict(color="rgba(15,23,42,0.22)", width=0.4)),
+                        customdata=np.stack(
+                            [sub_s["customerID"], sub_s["Contract"], sub_s["InternetService"], sub_s["Churn"]],
+                            axis=-1,
+                        ),
+                        hovertemplate=(
+                            f"<b>{LABEL[c]}</b><br>"
+                            "ID: %{customdata[0]}<br>"
+                            "Tenure: <b>%{x} bln</b> | Tagihan: <b>$%{y:.2f}</b><br>"
+                            "%{customdata[1]} | %{customdata[2]} | Churn: <b>%{customdata[3]}</b>"
+                            "<extra></extra>"
+                        ),
+                    )
+                )
+            fig.update_layout(title=f"Scatter 2D (Sampel {len(samp):,})", xaxis_title="Tenure (Bln)", yaxis_title="MonthlyCharges ($)")
+            show(fig, 380, legend_top=True)
+
+        st.markdown("**Tabel Probabilitas Bertahan per Milestone Waktu**")
+        st.dataframe(
+            pd.DataFrame(surv_rows).style.format({f"Bulan {b}": "{:.1%}" for b in BULAN}, na_rep="- (di luar data)"),
+            width="stretch",
+            hide_index=True,
+        )
+
+    section_header("Target Retensi Aktif & Unduh CSV")
     top = show_order[0]
     aktif = FDF[(FDF["Cluster"] == top) & (FDF["Churn"] == "No")]
-    st.caption(
-        f"Segmen {LABEL[top]} mencatat churn tertinggi. Berikut {len(aktif):,} pelanggan yang saat ini masih aktif "
-        "dan menjadi target utama tim retensi (diurutkan dari tagihan bulanan tertinggi)."
-    )
     kolom = [
         "customerID", "tenure", "MonthlyCharges", "Total_AddOns", "Contract",
-        "InternetService", "TechSupport", "PaymentMethod", "AutoPay_Flag", "Tenure_Group",
+        "InternetService", "TechSupport", "PaymentMethod", "AutoPay_Flag",
     ]
     aktif = aktif[kolom].sort_values("MonthlyCharges", ascending=False)
-    st.dataframe(aktif, width="stretch", hide_index=True, height=320)
+    st.caption(f"Terdapat {len(aktif):,} pelanggan aktif di segmen {LABEL[top]} (diurutkan dari tagihan tertinggi).")
     st.download_button(
-        "Unduh Daftar Target Retensi (CSV)",
+        f"Unduh Daftar Target Retensi K{top} (CSV)",
         aktif.to_csv(index=False).encode("utf-8"),
         file_name=f"pelanggan_aktif_berisiko_K{top}.csv",
         mime="text/csv",
     )
+    with st.expander("Pratinjau Tabel Daftar Pelanggan Aktif Berisiko"):
+        st.dataframe(aktif, width="stretch", hide_index=True, height=300)
 
     next_transition(
-        "KESIMPULAN TAHAP 03 -> LANJUT KE TAHAP 04",
-        f"Segmen <b>{LABEL[top]}</b> menjadi pusat perhatian utama karena menyumbang porsi terbesar MRR berisiko dan "
-        "menurun paling curam di 12 bulan pertama. Pada <b>Tahap 04</b>, kita menguji bagaimana profil pelanggan baru "
-        "diklasifikasikan secara real-time memakai rumus Jarak Huang.",
+        "LANJUT KE TAHAP 04 : SIMULATOR JARAK HUANG",
+        f"Prioritas utama terpusat pada <b>{LABEL[top]}</b>. Klik tab <b>04 | Simulator Jarak</b> "
+        "untuk menguji klasifikasi profil pelanggan baru dan efek perubahan bobot gamma secara interaktif.",
     )
 
 
 # ==============================================================================
-# TAB 4: SIMULATOR JARAK HUANG (KLASIFIKASI REAL-TIME)
+# TAB 4: SIMULATOR JARAK HUANG
 # ==============================================================================
 with tab4:
-    stage_intro(
-        "TAHAP 04 : KALKULATOR JARAK HUANG & SIMULASI INTERVENSI SEGMEN",
-        "Masukkan profil satu pelanggan baru pada panel kiri. Sistem menstandardisasi 3 fitur numerik memakai "
-        "parameter populasi pelatihan, menghitung jarak gabungan <b>d(x, q) = Sum((z - q)^2) + gamma x Sum(delta)</b> "
-        "ke setiap prototipe, dan menampilkan pemecahan jarak numerik (Abu-abu) vs kategorik (Kuning) secara transparan.",
+    stage_bullets(
+        "TAHAP 04 : KALKULATOR JARAK HUANG REAL-TIME",
+        [
+            "<b>Rumus:</b> <code>d(x, q) = Sum((z - q)^2) + gamma x Sum(delta)</code> memakai parameter z-score pelatihan.",
+            "<b>Pemecahan Visual:</b> Batang <b>Abu-abu</b> = jarak numerik, batang <b>Kuning</b> = penalti ketidakcocokan kategorik.",
+            "<b>Eksperimen Gamma:</b> Geser slider gamma untuk melihat pengaruh bobot kategorik tanpa mengubah prototipe.",
+        ],
     )
 
-    left, right = st.columns([1, 1.55])
+    left, right = st.columns([1, 1.55], gap="large")
     opsi = {c: sorted(DF[c].unique()) for c in CAT_COLS}
     with left:
         section_header("Input Profil Pelanggan")
@@ -1912,19 +1940,11 @@ with tab4:
         tenure = st.slider("tenure (bulan)", 0, 72, 5)
         monthly = st.slider("MonthlyCharges ($)", 18.0, 120.0, 85.0, step=0.05)
         if internet == "No":
-            st.slider(
-                "Total_AddOns",
-                0,
-                6,
-                0,
-                disabled=True,
-                key="addons_locked",
-                help="Terkunci ke 0 karena layanan tambahan memerlukan paket internet.",
-            )
+            st.slider("Total_AddOns", 0, 6, 0, disabled=True, key="addons_locked")
             addons = 0
-            st.caption("TERKUNCI: Total_AddOns bernilai 0 karena pelanggan tidak berlangganan internet.")
+            st.caption("TERKUNCI: 0 add-on karena tanpa layanan internet.")
             if monthly > 30.0:
-                st.warning("Catatan historis: pelanggan tanpa internet umumnya memiliki tagihan $18 sampai $27/bln.")
+                st.warning("Catatan: pelanggan tanpa internet umumnya bertagihan $18 sampai $27/bln.")
         else:
             addons = st.slider("Total_AddOns", 0, 6, 1, key="addons_free")
 
@@ -1937,18 +1957,7 @@ with tab4:
         payment = st.selectbox(
             "PaymentMethod", opsi["PaymentMethod"], index=opsi["PaymentMethod"].index("Electronic check")
         )
-        gamma = st.slider(
-            "Bobot Gamma Simulasi",
-            0.0,
-            3.0,
-            float(ART["final_gamma"]),
-            step=0.05,
-            help="Default sama dengan gamma model final. Ubah untuk melihat pengaruh bobot fitur kategorik.",
-        )
-        st.caption(
-            "Prototipe klaster tetap memakai hasil pelatihan model; slider ini mengubah bobot gamma pada "
-            "perhitungan jarak titik baru terhadap tiap prototipe."
-        )
+        gamma = st.slider("Bobot Gamma Simulasi", 0.0, 3.0, float(ART["final_gamma"]), step=0.05)
 
     inp_num = {"tenure": tenure, "MonthlyCharges": monthly, "Total_AddOns": addons}
     inp_cat = {
@@ -1975,56 +1984,54 @@ with tab4:
     hist_churn = DF.loc[DF["Cluster"] == win, "Churn_Flag"].mean() * 100
 
     with right:
-        section_header("Hasil Klasifikasi & Pemecahan Jarak Huang")
+        section_header("Hasil Klasifikasi & Pemecahan Jarak")
         render_animated_kpis(
             [
                 {
-                    "label": "Jarak Total Terkecil",
+                    "label": "Jarak Terkecil",
                     "target": round(float(d_tot[win]), 4),
                     "decimals": 4,
                     "prefix": "",
                     "suffix": "",
-                    "sub": f"Numerik {d_num[win]:.3f} + Kategorik {d_cat[win]:.3f}",
+                    "sub": f"Num {d_num[win]:.3f} + Kat {d_cat[win]:.3f}",
                     "accent": COLOR[win],
                     "badge": f"KLASTER K{win}",
                 },
                 {
-                    "label": "Churn Historis Segmen",
+                    "label": "Churn Segmen",
                     "target": round(float(hist_churn), 1),
                     "decimals": 1,
                     "prefix": "",
                     "suffix": "%",
-                    "sub": f"Baseline keseluruhan {BASELINE:.1f}%",
+                    "sub": f"Baseline {BASELINE:.1f}%",
                     "accent": GOLD if hist_churn >= BASELINE else "#0284C7",
                     "badge": info["risiko"].upper(),
                 },
                 {
-                    "label": "Ketidakcocokan Kategorik",
+                    "label": "Beda Kategorik",
                     "target": int(mism_count[win]),
                     "decimals": 0,
                     "prefix": "",
                     "suffix": f" / {len(CAT_COLS)}",
-                    "sub": f"Bobot kategori aktif: gamma = {gamma:.2f}",
+                    "sub": f"Bobot gamma = {gamma:.2f}",
                     "accent": GRAY_NEUTRAL,
                     "badge": "SUM(DELTA)",
                 },
             ],
-            height=152,
+            height=150,
         )
 
         pill_text_win = "#0F172A" if COLOR[win] == GOLD else "#FFFFFF"
-        val_acc_win = GOLD_DEEP if COLOR[win] == GOLD else COLOR[win]
         st.markdown(
             f"""
             <div class="persona-card" style="border-left: 6px solid {COLOR[win]}; margin-bottom: 14px;">
-                <h4>Segmen Terdekat: K{win} | {html.escape(info['persona'])}</h4>
-                <div class="persona-meta">
+                <div class="persona-top">
+                    <h4>Segmen Terdekat: K{win} | {html.escape(info['persona'])}</h4>
                     <span class="pill-tag" style="background:{COLOR[win]};color:{pill_text_win};">Prioritas {info['prioritas']}</span>
-                    <span class="pill-sub">{html.escape(info['risiko'])}</span>
                 </div>
-                <div class="persona-body">
-                    <b style="color:{val_acc_win};">Rekomendasi Aksi Marketing:</b> {html.escape(info['strategi'])}
-                </div>
+                <ul class="persona-bullets">
+                    <li><b>Aksi Retensi:</b> {html.escape(shorten_strategy(info['strategi']))}</li>
+                </ul>
             </div>
             """,
             unsafe_allow_html=True,
@@ -2034,14 +2041,12 @@ with tab4:
             arah = "besar" if gamma > ART["final_gamma"] else "kecil"
             dominan = "kategorik" if gamma > ART["final_gamma"] else "numerik"
             st.warning(
-                f"Pada gamma = {gamma:.2f}, segmen terdekat bergeser dari K{win_final} "
-                f"(gamma model = {ART['final_gamma']}) ke K{win}. Bobot gamma yang lebih {arah} "
-                f"membuat komponen {dominan} lebih dominan dalam penentuan klaster."
+                f"Segmen bergeser dari K{win_final} (gamma = {ART['final_gamma']}) ke K{win} karena gamma lebih {arah} "
+                f"(komponen {dominan} lebih dominan)."
             )
 
         dist = pd.DataFrame(
             {
-                "Cluster": list(range(len(d_tot))),
                 "Segmen": [LABEL[c] for c in range(len(d_tot))],
                 "Numerik": d_num,
                 "Kategorik": d_cat,
@@ -2056,14 +2061,14 @@ with tab4:
                 y=dist["Segmen"],
                 x=dist["Numerik"],
                 orientation="h",
-                name="Komponen Numerik: Sum((z - q)^2)",
+                name="Numerik: Sum((z - q)^2)",
                 marker=dict(color=GRAY_NEUTRAL, line=dict(color="#0F172A", width=0.6)),
                 customdata=np.stack([dist["Total"], dist["Kategorik"]], axis=-1),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
-                    "Komponen Numerik: <b>%{x:.4f}</b><br>"
-                    "Komponen Kategorik: %{customdata[1]:.4f}<br>"
-                    "Total Jarak Huang: <b>%{customdata[0]:.4f}</b>"
+                    "Numerik: <b>%{x:.4f}</b><br>"
+                    "Kategorik: %{customdata[1]:.4f}<br>"
+                    "Total Jarak: <b>%{customdata[0]:.4f}</b>"
                     "<extra></extra>"
                 ),
             )
@@ -2073,7 +2078,7 @@ with tab4:
                 y=dist["Segmen"],
                 x=dist["Kategorik"],
                 orientation="h",
-                name=f"Komponen Kategorik: gamma x Sum(delta) [gamma={gamma:.2f}]",
+                name=f"Kategorik: gamma x Sum(delta) [{gamma:.2f}]",
                 marker=dict(color=GOLD, line=dict(color="#0F172A", width=0.6)),
                 text=dist["Total"].map(lambda v: f"Total {v:.3f}"),
                 textposition="outside",
@@ -2081,9 +2086,9 @@ with tab4:
                 customdata=np.stack([dist["Total"], dist["Mismatch"]], axis=-1),
                 hovertemplate=(
                     "<b>%{y}</b><br>"
-                    "Komponen Kategorik: <b>%{x:.4f}</b><br>"
-                    "Atribut Tidak Cocok: %{customdata[1]} dari 7<br>"
-                    "Total Jarak Huang: <b>%{customdata[0]:.4f}</b>"
+                    "Kategorik: <b>%{x:.4f}</b><br>"
+                    "Beda Atribut: %{customdata[1]} / 7<br>"
+                    "Total Jarak: <b>%{customdata[0]:.4f}</b>"
                     "<extra></extra>"
                 ),
             )
@@ -2091,41 +2096,41 @@ with tab4:
         fig.update_xaxes(range=[0, max(float(d_tot.max()) * 1.28, 1.0)])
         fig.update_layout(
             barmode="stack",
-            title="Perbandingan Jarak Huang ke Seluruh Prototipe (Semakin Pendek Semakin Dekat)",
+            title="Jarak Huang ke Setiap Prototipe (Makin Pendek Makin Dekat)",
             xaxis_title="Nilai Jarak Huang",
         )
-        show(fig, 360, legend_top=True)
+        show(fig, 355, legend_top=True)
 
-        t_cat, t_num = st.columns(2)
-        with t_cat:
-            tr = pd.DataFrame(
-                {
-                    "Atribut": CAT_COLS,
-                    "Input": x_cat,
-                    f"Prototipe K{win}": CENT_CAT[win],
-                    "delta": mism[win],
-                    "Status": np.where(mism[win] == 0, "COCOK (0)", "BERBEDA (1)"),
-                }
-            )
-            st.markdown(f"**Rincian Atribut Kategorik terhadap Prototipe K{win}**")
-            st.dataframe(tr, width="stretch", hide_index=True)
-
-        with t_num:
-            nz = pd.DataFrame(
-                {
-                    "Fitur": NUM_COLS,
-                    "Input": x_num,
-                    "z_input": x_z,
-                    f"q_K{win} (asli)": CENT_Z[win] * NUM_STDS.values + NUM_MEANS.values,
-                    "(z - q)^2": (x_z - CENT_Z[win]) ** 2,
-                }
-            )
-            st.markdown(f"**Rincian Jarak Numerik terhadap Prototipe K{win}**")
-            st.dataframe(
-                nz.style.format({c: "{:.3f}" for c in nz.columns if c != "Fitur"}),
-                width="stretch",
-                hide_index=True,
-            )
+        with st.expander(f"Lihat Rincian Perhitungan Atribut terhadap Prototipe K{win}"):
+            t_cat, t_num = st.columns(2, gap="medium")
+            with t_cat:
+                tr = pd.DataFrame(
+                    {
+                        "Atribut": CAT_COLS,
+                        "Input": x_cat,
+                        f"K{win}": CENT_CAT[win],
+                        "delta": mism[win],
+                        "Status": np.where(mism[win] == 0, "COCOK", "BEDA"),
+                    }
+                )
+                st.markdown("**Atribut Kategorik**")
+                st.dataframe(tr, width="stretch", hide_index=True)
+            with t_num:
+                nz = pd.DataFrame(
+                    {
+                        "Fitur": NUM_COLS,
+                        "Input": x_num,
+                        "z": x_z,
+                        f"q_K{win}": CENT_Z[win] * NUM_STDS.values + NUM_MEANS.values,
+                        "(z-q)^2": (x_z - CENT_Z[win]) ** 2,
+                    }
+                )
+                st.markdown("**Atribut Numerik**")
+                st.dataframe(
+                    nz.style.format({c: "{:.3f}" for c in nz.columns if c != "Fitur"}),
+                    width="stretch",
+                    hide_index=True,
+                )
 
 
 # ==============================================================================
