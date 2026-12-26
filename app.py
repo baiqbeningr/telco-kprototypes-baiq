@@ -1,10 +1,10 @@
 """
-Telco Customer Churn Intelligence | Segmentasi Data Campuran K-Prototypes
-Tugas Mata Kuliah Data Mining | Departemen Statistika, FSAD ITS
-Disusun oleh: Baiq Bening Rahmadiani (5003241094)
+Telco Customer Churn Intelligence | K-Prototypes Mixed-Data Segmentation
+Data Mining and Visualization
+Baiq Bening Rahmadiani (5003241094)
 
 Jalankan notebook `telco_kprototypes_analysis.ipynb` sampai sel terakhir
-agar keempat file artefak terbentuk, lalu jalankan: streamlit run app.py
+agar keempat artefak terbentuk, lalu jalankan: streamlit run app.py
 """
 import html
 import json
@@ -22,7 +22,7 @@ from plotly.subplots import make_subplots
 
 
 def make_app_favicon():
-    """Buat favicon aplikasi bertema Hitam-Kuning Telco secara prosedural."""
+    """Buat favicon aplikasi bertema Hitam-Kuning secara prosedural."""
     try:
         from PIL import Image, ImageDraw
 
@@ -30,10 +30,10 @@ def make_app_favicon():
         img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         draw = ImageDraw.Draw(img)
         draw.rounded_rectangle(
-            [2, 2, 61, 61], radius=16, fill=(18, 22, 32, 255), outline=(250, 204, 21, 255), width=3
+            [2, 2, 61, 61], radius=16, fill=(14, 17, 26, 255), outline=(250, 204, 21, 255), width=3
         )
-        draw.rounded_rectangle([14, 38, 22, 50], radius=3, fill=(148, 163, 184, 255))
-        draw.rounded_rectangle([27, 27, 36, 50], radius=3, fill=(234, 179, 8, 255))
+        draw.rounded_rectangle([14, 38, 22, 50], radius=3, fill=(239, 68, 68, 255))
+        draw.rounded_rectangle([27, 27, 36, 50], radius=3, fill=(249, 115, 22, 255))
         draw.rounded_rectangle([41, 15, 50, 50], radius=3, fill=(250, 204, 21, 255))
         draw.ellipse([15, 14, 25, 24], fill=(250, 204, 21, 255))
         return img
@@ -50,10 +50,7 @@ st.set_page_config(
 
 
 def render_html(markup: str):
-    """
-    Render HTML/CSS murni tanpa risiko Markdown menganggap baris berindentasi sebagai code block <div>.
-    Memakai st.html() bila tersedia (Streamlit >= 1.33), fallback ke st.markdown bersih 1-baris.
-    """
+    """Render HTML/CSS bersih tanpa risiko bug indentasi Markdown."""
     cleaned = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
     if hasattr(st, "html"):
         st.html(cleaned)
@@ -62,40 +59,105 @@ def render_html(markup: str):
 
 
 # ==============================================================================
-# LOGO SVG SINGLE-LINE (AMAN DARI BUG INDENTASI MARKDOWN)
+# CUSTOM SVG LOGO & ILUSTRASI PERSONA (SINGLE-LINE CLEAN VECTOR)
 # ==============================================================================
 LOGO_SVG_HERO = (
-    '<svg width="52" height="52" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<svg width="48" height="48" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
     '<defs>'
-    '<linearGradient id="gGold" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#FEF08A"/><stop offset="50%" stop-color="#FACC15"/><stop offset="100%" stop-color="#CA8A04"/>'
-    '</linearGradient>'
-    '<linearGradient id="gDark" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#22293A"/><stop offset="100%" stop-color="#0C0F16"/>'
+    '<linearGradient id="gWarm" x1="8" y1="54" x2="56" y2="10" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#EF4444"/><stop offset="50%" stop-color="#F97316"/><stop offset="100%" stop-color="#FACC15"/>'
     '</linearGradient>'
     '</defs>'
-    '<rect x="2" y="2" width="60" height="60" rx="16" fill="url(#gDark)" stroke="url(#gGold)" stroke-width="2.4"/>'
-    '<path d="M16 44L27 33L37 38L48 21" stroke="url(#gGold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.55"/>'
-    '<rect x="13" y="38" width="8" height="13" rx="3" fill="#94A3B8"/>'
-    '<rect x="28" y="29" width="8" height="22" rx="3" fill="#EAB308"/>'
-    '<rect x="43" y="18" width="8" height="33" rx="3" fill="url(#gGold)"/>'
-    '<circle cx="17" cy="21" r="4.5" fill="url(#gGold)"/>'
-    '<circle cx="17" cy="21" r="8.5" stroke="#FACC15" stroke-width="1.4" stroke-dasharray="3 3" opacity="0.8"/>'
+    '<rect x="2" y="2" width="60" height="60" rx="16" fill="#121622" stroke="url(#gWarm)" stroke-width="2.2"/>'
+    '<rect x="13" y="38" width="8" height="13" rx="3" fill="#EF4444"/>'
+    '<rect x="28" y="28" width="8" height="23" rx="3" fill="#F97316"/>'
+    '<rect x="43" y="17" width="8" height="34" rx="3" fill="#FACC15"/>'
+    '<circle cx="17" cy="21" r="4.5" fill="#FACC15"/>'
+    '<circle cx="17" cy="21" r="8.5" stroke="#FACC15" stroke-width="1.3" stroke-dasharray="3 3" opacity="0.65"/>'
     '</svg>'
 )
 
 LOGO_SVG_SIDEBAR = (
-    '<svg width="36" height="36" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
-    '<rect x="2" y="2" width="60" height="60" rx="16" fill="#1A202E" stroke="#FACC15" stroke-width="2.6"/>'
-    '<rect x="14" y="38" width="8" height="13" rx="3" fill="#94A3B8"/>'
-    '<rect x="28" y="28" width="8" height="23" rx="3" fill="#EAB308"/>'
+    '<svg width="34" height="34" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">'
+    '<rect x="2" y="2" width="60" height="60" rx="16" fill="#141826" stroke="#FACC15" stroke-width="2.4"/>'
+    '<rect x="14" y="38" width="8" height="13" rx="3" fill="#EF4444"/>'
+    '<rect x="28" y="28" width="8" height="23" rx="3" fill="#F97316"/>'
     '<rect x="42" y="17" width="8" height="34" rx="3" fill="#FACC15"/>'
     '<circle cx="18" cy="20" r="4.5" fill="#FACC15"/>'
     '</svg>'
 )
 
+
+def get_persona_illustration(persona_name: str, internet_mode: str, accent: str, size: int = 58) -> str:
+    """
+    Buat ilustrasi SVG unik yang langsung membedakan karakter tiap segmen:
+    - Pendatang Baru Premium Fiber (K0): Orang baru + sinyal fiber cepat + sparkle
+    - Pendatang Baru Hemat Non-Internet (K1): Orang baru + koin hemat + tanda no internet
+    - Loyalis Premium (K3): Orang ber-mahkota VIP + bintang premium
+    - Loyalis Hemat Non-Internet (K2): Orang hemat + perisai loyal + tanda no internet
+    """
+    pname = persona_name.lower()
+    is_new = "pendatang" in pname
+    is_premium = "premium" in pname
+    is_no_net = (internet_mode == "No") or ("tanpa internet" in pname)
+
+    bg_tint = f"{accent}1F"
+    border_tint = f"{accent}66"
+
+    if is_new and is_premium:
+        # K0: Pendatang Baru Premium Fiber (orang baru + sinyal wifi fiber + badge NEW sparkle)
+        inner = (
+            f'<circle cx="28" cy="25" r="7.5" fill="{accent}" opacity="0.95"/>'
+            f'<path d="M15 49C15 41.5 20.5 36.5 28 36.5C35.5 36.5 41 41.5 41 49" fill="{accent}" opacity="0.28" stroke="{accent}" stroke-width="2.2" stroke-linecap="round"/>'
+            '<path d="M41 21C44.5 18 49.5 18 53 21" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>'
+            '<path d="M43.5 25.5C45.5 23.8 48.5 23.8 50.5 25.5" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>'
+            '<circle cx="47" cy="29.5" r="1.8" fill="#FEF08A"/>'
+            '<path d="M15 14L16.4 17.6L20 19L16.4 20.4L15 24L13.6 20.4L10 19L13.6 17.6L15 14Z" fill="#FEF08A"/>'
+        )
+    elif is_new and is_no_net:
+        # K1: Pendatang Baru Hemat + No Internet (orang baru + koin hemat + ikon wi-fi dicoret)
+        inner = (
+            f'<circle cx="24" cy="25" r="7" fill="{accent}" opacity="0.95"/>'
+            f'<path d="M12 49C12 42 17 37 24 37C31 37 36 42 36 49" fill="{accent}" opacity="0.25" stroke="{accent}" stroke-width="2.2" stroke-linecap="round"/>'
+            '<circle cx="46" cy="43" r="8" fill="#141824" stroke="#FACC15" stroke-width="1.8"/>'
+            '<text x="46" y="46.5" text-anchor="middle" fill="#FACC15" font-size="10" font-weight="800" font-family="sans-serif">$</text>'
+            '<circle cx="47" cy="19" r="9.5" fill="#141824" stroke="#F87171" stroke-width="1.8"/>'
+            '<path d="M42.5 18.5C45 16.5 49 16.5 51.5 18.5" stroke="#94A3B8" stroke-width="1.6" stroke-linecap="round"/>'
+            '<circle cx="47" cy="22.5" r="1.4" fill="#94A3B8"/>'
+            '<line x1="40.5" y1="25.5" x2="53.5" y2="12.5" stroke="#F87171" stroke-width="2.2" stroke-linecap="round"/>'
+        )
+    elif (not is_new) and is_premium:
+        # K3: Loyalis Premium (orang vibes premium dengan mahkota + kilau berlian)
+        inner = (
+            '<path d="M22 18L24.5 11.5L30 15.5L35.5 11.5L38 18H22Z" fill="#FACC15" stroke="#FEF08A" stroke-width="1.2" stroke-linejoin="round"/>'
+            f'<circle cx="30" cy="27.5" r="7.5" fill="{accent}" opacity="0.95"/>'
+            f'<path d="M16 50C16 42.2 22 37.5 30 37.5C38 37.5 44 42.2 44 50" fill="{accent}" opacity="0.28" stroke="{accent}" stroke-width="2.2" stroke-linecap="round"/>'
+            '<path d="M50 18L51.5 21.5L55 23L51.5 24.5L50 28L48.5 24.5L45 23L48.5 21.5L50 18Z" fill="#FDE047"/>'
+            '<path d="M13 24L14 26.5L16.5 27.5L14 28.5L13 31L12 28.5L9.5 27.5L12 26.5L13 24Z" fill="#FDE047" opacity="0.8"/>'
+        )
+    else:
+        # K2 (Loyalis Hemat + No Internet): orang hemat + perisai loyal + tanda no internet
+        inner = (
+            f'<circle cx="24" cy="25" r="7" fill="{accent}" opacity="0.95"/>'
+            f'<path d="M12 49C12 42 17 37 24 37C31 37 36 42 36 49" fill="{accent}" opacity="0.25" stroke="{accent}" stroke-width="2.2" stroke-linecap="round"/>'
+            '<path d="M46 34L53 37V43C53 47.5 49.8 50.8 46 52C42.2 50.8 39 47.5 39 43V37L46 34Z" fill="#141824" stroke="#FACC15" stroke-width="1.8" stroke-linejoin="round"/>'
+            '<path d="M43 43L45.2 45.2L49.5 40.8" stroke="#FACC15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'
+            '<circle cx="47" cy="18" r="9" fill="#141824" stroke="#94A3B8" stroke-width="1.6"/>'
+            '<path d="M42.8 17.5C45.2 15.6 48.8 15.6 51.2 17.5" stroke="#94A3B8" stroke-width="1.5" stroke-linecap="round"/>'
+            '<circle cx="47" cy="21.2" r="1.3" fill="#94A3B8"/>'
+            '<line x1="41" y1="24" x2="53" y2="12" stroke="#FACC15" stroke-width="2" stroke-linecap="round"/>'
+        )
+
+    return (
+        f'<svg width="{size}" height="{size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">'
+        f'<rect x="1.5" y="1.5" width="61" height="61" rx="16" fill="{bg_tint}" stroke="{border_tint}" stroke-width="1.6"/>'
+        f'{inner}'
+        '</svg>'
+    )
+
+
 # ==============================================================================
-# KONSTANTA & PALET WARNA KONSISTEN
+# KONSTANTA & SATU SHADE SPEKTRUM RISIKO (MERAH -> ORANYE -> AMBER -> KUNING)
 # ==============================================================================
 BASE = Path(__file__).parent
 FILES = {
@@ -105,140 +167,119 @@ FILES = {
     "gamma_eval": BASE / "telco_gamma_eval.csv",
 }
 
-TEXT_DARK = "#0F172A"
-GOLD = "#EAB308"          # Kuning Telco pekat (tajam di latar terang)
-GOLD_BRIGHT = "#FACC15"   # Kuning cerah (aksen di latar gelap)
-GOLD_DEEP = "#A16207"
-GRAY_NEUTRAL = "#64748B"  # Abu-abu netral konsisten (No / Baseline)
+TEXT_MAIN = "#F8FAFC"
+TEXT_SOFT = "#CBD5E1"
+GOLD = "#FACC15"
+AMBER = "#F59E0B"
+ORANGE = "#F97316"
+CRIMSON = "#EF4444"
+SLATE_GLASS = "rgba(148, 163, 184, 0.45)"
 
-# Konsistensi warna global: Yes selalu Kuning, No selalu Abu-abu
-BINARY_COLORS = {"Yes": GOLD, "No": GRAY_NEUTRAL}
+# Warna biner konsisten: Yes = Kuning, No = Glass Slate lembut (minim abu pekat)
+BINARY_COLORS = {"Yes": GOLD, "No": "#475569"}
 
-# Variasi warna segmen terurut prioritas risiko
-SEGMENT_PALETTE = [
-    "#EAB308",  # Prioritas 1: Kuning Telco (Risiko Tertinggi)
-    "#EA580C",  # Prioritas 2: Amber (Risiko Sedang)
-    "#0284C7",  # Prioritas 3: Signal Blue (Risiko Rendah, MRR Besar)
-    "#475569",  # Prioritas 4: Slate (Sangat Stabil)
-    "#7C3AED",
-    "#059669",
+# Satu shade spektrum risiko: makin tinggi prioritas makin merah, makin turun makin kuning
+RISK_SPECTRUM = [
+    "#EF4444",  # Prioritas 1: Merah Crimson (Risiko Tertinggi)
+    "#F97316",  # Prioritas 2: Oranye Terang (Risiko Sedang)
+    "#F59E0B",  # Prioritas 3: Amber Hangat (Risiko Rendah)
+    "#FACC15",  # Prioritas 4: Kuning Emas (Sangat Stabil)
+    "#FDE047",
+    "#FEF08A",
 ]
 
-HEATMAP_GOLD_LIGHT = [
-    [0.00, "#F1F5F9"],
-    [0.32, "#FEF9C3"],
-    [0.68, "#FDE047"],
-    [1.00, "#EAB308"],
+# Simbol marker berbeda per segmen agar pemisahan segmen makin jelas pada Scatter/Snake plot
+SEGMENT_MARKERS = ["circle", "diamond", "square", "triangle-up", "star", "cross"]
+
+# Skala heatmap konsisten mengikuti spektrum Kuning -> Oranye -> Merah di atas latar gelap
+HEATMAP_WARM_DARK = [
+    [0.00, "#171B26"],
+    [0.25, "#423310"],
+    [0.55, "#D97706"],
+    [0.80, "#EA580C"],
+    [1.00, "#EF4444"],
 ]
 
 BULAN = [6, 12, 24, 36, 48, 60]
 PLOT_CFG = {"displaylogo": False, "modeBarButtonsToRemove": ["lasso2d", "select2d"]}
 
 # ==============================================================================
-# GLOBAL CSS (DIINJEKSI VIA render_html / st.html -> ANTI GAGAL!)
+# GLOBAL CSS: DARK GLASSMORPHISM CLEAN + PLUS JAKARTA SANS & SPACE GROTESK
 # ==============================================================================
 render_html(
     """
     <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap');
 
-    html, body, .stApp {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+    html, body, .stApp, [class*="css"] {
+        font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif !important;
     }
 
-    /* Suasana luar gelap charcoal yang lembut (bukan hitam pekat) */
+    /* Suasana luar gelap modern dengan bias hangat sangat halus (tanpa blok abu-abu berat) */
     [data-testid="stAppViewContainer"], .stApp {
-        background-color: #1D212B !important;
+        background-color: #0A0C12 !important;
         background-image:
-            radial-gradient(circle at 10% 0%, rgba(250, 204, 21, 0.13), transparent 36%),
-            radial-gradient(circle at 90% 6%, rgba(234, 179, 8, 0.08), transparent 30%) !important;
+            radial-gradient(circle at 14% 0%, rgba(250, 204, 21, 0.11), transparent 34%),
+            radial-gradient(circle at 86% 6%, rgba(239, 68, 68, 0.08), transparent 30%),
+            radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.06), transparent 40%) !important;
     }
 
     [data-testid="stHeader"] {
-        background: rgba(20, 24, 33, 0.86) !important;
-        backdrop-filter: blur(10px);
+        background: rgba(10, 12, 18, 0.72) !important;
+        backdrop-filter: blur(12px);
     }
 
     .block-container {
-        padding-top: 1.6rem !important;
-        padding-bottom: 3rem !important;
-        padding-left: 2rem !important;
-        padding-right: 2rem !important;
+        padding-top: 1.5rem !important;
+        padding-bottom: 3.2rem !important;
+        padding-left: 2.2rem !important;
+        padding-right: 2.2rem !important;
         max-width: 1360px !important;
     }
 
-    /* ---------------- SIDEBAR GELAP + TEKS PUTIH TAJAM ---------------- */
+    /* ---------------- SIDEBAR GLASS GELAP ---------------- */
     [data-testid="stSidebar"] {
-        background: linear-gradient(180deg, #11141C 0%, #171B26 100%) !important;
-        border-right: 1px solid rgba(250, 204, 21, 0.24) !important;
+        background: rgba(12, 15, 23, 0.88) !important;
+        backdrop-filter: blur(16px);
+        border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
     }
     [data-testid="stSidebar"] p,
     [data-testid="stSidebar"] label,
     [data-testid="stSidebar"] span,
-    [data-testid="stSidebar"] small,
-    [data-testid="stSidebar"] .stCaption {
+    [data-testid="stSidebar"] small {
         color: #E2E8F0 !important;
     }
-    /* Dropdown di sidebar berlatar putih + teks gelap agar super jelas */
     [data-testid="stSidebar"] [data-baseweb="select"] > div {
-        background-color: #FFFFFF !important;
-        border: 1px solid rgba(250, 204, 21, 0.50) !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
         border-radius: 10px !important;
     }
-    [data-testid="stSidebar"] [data-baseweb="select"] input,
-    [data-testid="stSidebar"] [data-baseweb="select"] span {
-        color: #0F172A !important;
-    }
     [data-testid="stSidebar"] [data-baseweb="tag"] {
-        background-color: #FEF08A !important;
-        border-radius: 8px !important;
+        background: rgba(250, 204, 21, 0.18) !important;
+        border: 1px solid rgba(250, 204, 21, 0.45) !important;
+        border-radius: 7px !important;
     }
     [data-testid="stSidebar"] [data-baseweb="tag"] span {
-        color: #0F172A !important;
-        font-weight: 700 !important;
+        color: #FEF08A !important;
+        font-weight: 600 !important;
     }
 
-    /* ---------------- ANIMASI SHINY & TRANSISI ---------------- */
-    @keyframes shinySweep {
-        0%   { transform: translateX(-150%) skewX(-24deg); opacity: 0; }
-        16%  { opacity: 0.78; }
-        50%  { transform: translateX(260%) skewX(-24deg); opacity: 0; }
-        100% { transform: translateX(260%) skewX(-24deg); opacity: 0; }
-    }
-    @keyframes goldFlow {
-        0%   { background-position: 0% 50%; }
-        50%  { background-position: 100% 50%; }
-        100% { background-position: 0% 50%; }
-    }
     @keyframes fadeSlideUp {
-        from { opacity: 0; transform: translateY(10px); }
+        from { opacity: 0; transform: translateY(8px); }
         to   { opacity: 1; transform: translateY(0); }
     }
-    @keyframes pulseDot {
-        0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.75); }
-        50%      { box-shadow: 0 0 0 7px rgba(250, 204, 21, 0); }
-    }
 
-    /* ---------------- HERO BANNER GELAP + SHINY ---------------- */
+    /* ---------------- HERO HEADER (CLEAN DARK GLASS, TANPA SHINY BERLEBIHAN) ---------------- */
     .hero-card {
-        position: relative;
-        overflow: hidden;
-        background: linear-gradient(135deg, #10131B 0%, #191E2B 60%, #27220E 100%);
-        border: 1px solid rgba(250, 204, 21, 0.38);
+        background: linear-gradient(135deg, rgba(22, 26, 38, 0.88) 0%, rgba(14, 17, 26, 0.92) 65%, rgba(36, 28, 12, 0.80) 100%);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(250, 204, 21, 0.24);
         border-radius: 20px;
         padding: 22px 26px;
         margin-bottom: 18px;
-        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
-        animation: fadeSlideUp 0.45s ease-out;
-    }
-    .hero-card::after {
-        content: "";
-        position: absolute;
-        top: 0; left: 0;
-        width: 34%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.14), transparent);
-        animation: shinySweep 6s ease-in-out infinite;
-        pointer-events: none;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        animation: fadeSlideUp 0.4s ease-out;
     }
     .hero-row {
         display: flex;
@@ -253,49 +294,40 @@ render_html(
         gap: 15px;
     }
     .hero-kicker {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
         font-size: 0.72rem;
         font-weight: 700;
-        letter-spacing: 0.07em;
+        letter-spacing: 0.10em;
         text-transform: uppercase;
-        color: #FDE047;
+        color: #FACC15;
         margin-bottom: 4px;
     }
-    .pulse-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: #FACC15;
-        animation: pulseDot 2.2s infinite;
-    }
     .hero-title {
-        font-size: 1.82rem;
-        font-weight: 800;
+        font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+        font-size: 1.88rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
         line-height: 1.15;
         margin: 0;
-        background: linear-gradient(90deg, #FFFFFF 0%, #FDE047 50%, #FACC15 76%, #FFFFFF 100%);
-        background-size: 220% auto;
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-        animation: goldFlow 7s linear infinite;
+        color: #FFFFFF;
+    }
+    .hero-title span {
+        color: #FACC15;
     }
     .hero-credit {
         text-align: right;
-        padding: 9px 15px;
+        padding: 9px 16px;
         border-radius: 14px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(250, 204, 21, 0.28);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.12);
     }
     .hero-credit-name {
-        font-size: 0.88rem;
+        font-size: 0.87rem;
         font-weight: 700;
-        color: #FFFFFF;
+        color: #F8FAFC;
     }
     .hero-credit-nrp {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.76rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.78rem;
         color: #FACC15;
         margin-top: 2px;
     }
@@ -306,107 +338,94 @@ render_html(
         gap: 8px;
         margin-top: 14px;
         padding-top: 12px;
-        border-top: 1px solid rgba(148, 163, 184, 0.20);
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
         font-size: 0.77rem;
     }
     .flow-chip {
         padding: 4px 11px;
         border-radius: 999px;
-        background: rgba(255, 255, 255, 0.06);
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        color: #E2E8F0;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        color: #94A3B8;
         font-weight: 600;
     }
     .flow-chip.active {
-        background: rgba(250, 204, 21, 0.18);
-        border-color: #FACC15;
+        background: rgba(250, 204, 21, 0.16);
+        border-color: rgba(250, 204, 21, 0.55);
         color: #FEF08A;
     }
     .flow-chip b {
         color: #FACC15;
-        font-family: 'JetBrains Mono', monospace;
+        font-family: 'Space Grotesk', sans-serif;
     }
     .flow-arrow {
-        color: #FACC15;
-        font-weight: 800;
+        color: rgba(250, 204, 21, 0.65);
+        font-weight: 700;
     }
 
-    /* ---------------- TOMBOL NAVIGASI PIL MEMBULAT (KOMPATIBEL STREAMLIT 1.35 - 1.67+) ---------------- */
+    /* ---------------- TOMBOL NAVIGASI PIL MEMBULAT (GLASSY) ---------------- */
     div[data-testid="stButton"] button {
         border-radius: 999px !important;
-        padding: 0.62rem 1rem !important;
+        padding: 0.60rem 1.05rem !important;
         font-weight: 700 !important;
-        font-size: 0.87rem !important;
-        transition: all 0.22s ease !important;
+        font-size: 0.86rem !important;
+        transition: all 0.2s ease !important;
     }
-    /* Tombol Aktif (Primary): Kuning Telco + Teks Hitam */
     div[data-testid="stButton"] button[kind="primary"],
     div[data-testid="stButton"] button[data-testid="stBaseButton-primary"],
     div[data-testid="stButton"] button[data-testid="baseButton-primary"] {
         background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
-        color: #0F172A !important;
-        border: 1.5px solid #FEF08A !important;
-        box-shadow: 0 6px 18px rgba(250, 204, 21, 0.30) !important;
+        color: #0A0C12 !important;
+        border: 1px solid #FEF08A !important;
+        box-shadow: 0 6px 18px rgba(250, 204, 21, 0.24) !important;
     }
     div[data-testid="stButton"] button[kind="primary"] p,
-    div[data-testid="stButton"] button[kind="primary"] span,
     div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] p,
-    div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] span,
     div[data-testid="stButton"] button[data-testid="baseButton-primary"] p {
-        color: #0F172A !important;
+        color: #0A0C12 !important;
         font-weight: 800 !important;
     }
-    /* Tombol Tidak Aktif (Secondary): Slate Gelap + Teks Putih */
     div[data-testid="stButton"] button[kind="secondary"],
     div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"],
     div[data-testid="stButton"] button[data-testid="baseButton-secondary"] {
-        background: #272D3C !important;
-        color: #F8FAFC !important;
-        border: 1px solid rgba(226, 232, 240, 0.22) !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+        backdrop-filter: blur(10px) !important;
+        color: #E2E8F0 !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
     }
     div[data-testid="stButton"] button[kind="secondary"] p,
-    div[data-testid="stButton"] button[kind="secondary"] span,
     div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] p,
-    div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] span,
     div[data-testid="stButton"] button[data-testid="baseButton-secondary"] p {
-        color: #F8FAFC !important;
+        color: #E2E8F0 !important;
         font-weight: 600 !important;
     }
     div[data-testid="stButton"] button[kind="secondary"]:hover,
     div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover,
     div[data-testid="stButton"] button[data-testid="baseButton-secondary"]:hover {
-        background: #333B4E !important;
-        border-color: #FACC15 !important;
-        transform: translateY(-2px);
+        background: rgba(250, 204, 21, 0.12) !important;
+        border-color: rgba(250, 204, 21, 0.45) !important;
+        transform: translateY(-1px);
     }
     div[data-testid="stButton"] button[kind="secondary"]:hover p,
     div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"]:hover p {
         color: #FDE047 !important;
     }
 
-    /* ---------------- WORKSPACE KONTEN TERANG (KEYED CONTAINER .st-key-main_workspace) ---------------- */
+    /* ---------------- MAIN WORKSPACE: GLASS EFFECT (SEPERTI HEADER) ---------------- */
     .st-key-main_workspace,
     div[class*="st-key-main_workspace"],
     .st-key-empty_workspace,
-    div[class*="st-key-empty_workspace"],
-    div[data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #F5F6F8 !important;
-        border: 1.5px solid rgba(250, 204, 21, 0.45) !important;
+    div[class*="st-key-empty_workspace"] {
+        background: linear-gradient(180deg, rgba(22, 26, 38, 0.72) 0%, rgba(14, 17, 26, 0.80) 100%) !important;
+        backdrop-filter: blur(18px) !important;
+        -webkit-backdrop-filter: blur(18px) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
         border-radius: 22px !important;
         padding: 26px 30px 30px 30px !important;
         margin-top: 14px !important;
-        box-shadow: 0 20px 44px rgba(0, 0, 0, 0.36) !important;
-        color: #0F172A !important;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
     }
-    /* Cegah padding ganda bila wrapper lama ada di dalam st-key-main_workspace */
-    .st-key-main_workspace div[data-testid="stVerticalBlockBorderWrapper"] {
-        padding: 0 !important;
-        margin: 0 !important;
-        border: none !important;
-        box-shadow: none !important;
-        background: transparent !important;
-    }
-    /* Paksa seluruh teks native di dalam workspace terang berwarna gelap tajam */
+    /* Pastikan semua teks native di dalam workspace selalu terang & tajam */
     .st-key-main_workspace p,
     .st-key-main_workspace li,
     .st-key-main_workspace label,
@@ -415,77 +434,83 @@ render_html(
     .st-key-main_workspace h3,
     .st-key-main_workspace h4,
     .st-key-main_workspace [data-testid="stWidgetLabel"] p,
-    .st-key-main_workspace [data-testid="stRadio"] label p,
-    .st-key-main_workspace [data-testid="stRadio"] div[role="radiogroup"] p {
-        color: #0F172A !important;
+    .st-key-main_workspace [data-testid="stRadio"] p {
+        color: #F1F5F9 !important;
     }
     .st-key-main_workspace .stCaption,
     .st-key-main_workspace .stCaption p {
-        color: #475569 !important;
+        color: #94A3B8 !important;
     }
-    /* Pengecualian warna teks tombol di dalam workspace terang */
     .st-key-main_workspace div[data-testid="stButton"] button[kind="primary"] p,
     .st-key-main_workspace div[data-testid="stButton"] button[data-testid="stBaseButton-primary"] p {
-        color: #0F172A !important;
-    }
-    .st-key-main_workspace div[data-testid="stButton"] button[kind="secondary"] p,
-    .st-key-main_workspace div[data-testid="stButton"] button[data-testid="stBaseButton-secondary"] p {
-        color: #F8FAFC !important;
+        color: #0A0C12 !important;
     }
     .st-key-main_workspace .stDownloadButton button {
-        background: #0F172A !important;
-        border: 1.5px solid #EAB308 !important;
+        background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%) !important;
+        border: none !important;
         border-radius: 999px !important;
         padding: 0.55rem 1.35rem !important;
+        box-shadow: 0 6px 16px rgba(250, 204, 21, 0.22) !important;
     }
     .st-key-main_workspace .stDownloadButton button p,
     .st-key-main_workspace .stDownloadButton button span {
-        color: #FACC15 !important;
-        font-weight: 700 !important;
-    }
-    /* Bungkus grafik Plotly dalam sudut membulat rapi */
-    .st-key-main_workspace [data-testid="stPlotlyChart"] {
-        background: #FFFFFF !important;
-        border: 1px solid #E2E8F0 !important;
-        border-radius: 16px !important;
-        padding: 8px 8px 4px 8px !important;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05) !important;
+        color: #0A0C12 !important;
+        font-weight: 800 !important;
     }
 
-    /* ---------------- KOMPONEN RINGKAS DI DALAM WORKSPACE ---------------- */
+    /* Grafik Plotly di dalam kartu glass yang clean (tanpa garis hitam) */
+    .st-key-main_workspace [data-testid="stPlotlyChart"] {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        border-radius: 16px !important;
+        padding: 8px 8px 4px 8px !important;
+    }
+
+    /* Glass panel input di Tab 4 */
+    .st-key-sim_form {
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(255, 255, 255, 0.09) !important;
+        border-radius: 16px !important;
+        padding: 18px 20px !important;
+        margin-bottom: 16px !important;
+    }
+
+    /* ---------------- KOMPONEN RINGKAS GLASS ---------------- */
     .stage-box {
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-left: 5px solid #0F172A;
+        background: rgba(255, 255, 255, 0.035);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-left: 3px solid #FACC15;
         border-radius: 14px;
-        padding: 15px 20px;
+        padding: 14px 18px;
         margin-bottom: 20px;
     }
     .stage-kicker {
-        font-family: 'JetBrains Mono', monospace;
+        font-family: 'Space Grotesk', sans-serif;
         font-size: 0.72rem;
-        font-weight: 800;
-        color: #A16207;
-        letter-spacing: 0.08em;
+        font-weight: 700;
+        color: #FACC15;
+        letter-spacing: 0.09em;
         text-transform: uppercase;
         margin-bottom: 6px;
     }
     .bullet-list {
         margin: 0;
         padding-left: 18px;
-        font-size: 0.88rem;
+        font-size: 0.87rem;
         line-height: 1.62;
-        color: #1E293B;
+        color: #CBD5E1;
     }
     .bullet-list li {
         margin-bottom: 3px;
-        color: #1E293B !important;
+        color: #CBD5E1 !important;
+    }
+    .bullet-list b {
+        color: #FFFFFF !important;
     }
 
     .insight-strip {
-        background: #FFFBEB;
-        border: 1px solid #FDE68A;
-        border-left: 4px solid #EAB308;
+        background: rgba(250, 204, 21, 0.07);
+        border: 1px solid rgba(250, 204, 21, 0.22);
         border-radius: 12px;
         padding: 12px 16px;
         margin: 10px 0 18px 0;
@@ -495,7 +520,7 @@ render_html(
         padding-left: 18px;
         font-size: 0.84rem;
         line-height: 1.58;
-        color: #1E293B;
+        color: #E2E8F0;
     }
 
     .sec-head {
@@ -505,101 +530,167 @@ render_html(
         margin: 26px 0 12px 0;
     }
     .sec-bar {
-        width: 5px;
-        height: 22px;
+        width: 4px;
+        height: 20px;
         border-radius: 4px;
-        background: linear-gradient(180deg, #0F172A 0%, #EAB308 100%);
+        background: linear-gradient(180deg, #FACC15 0%, #EF4444 100%);
     }
     .sec-title {
-        font-size: 1.08rem;
-        font-weight: 800;
-        color: #0F172A;
+        font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+        font-size: 1.10rem;
+        font-weight: 700;
+        color: #F8FAFC;
         margin: 0;
     }
 
-    /* Persona Cards (2x2 Lega + Efek Shiny) */
+    /* ---------------- KARTU PERSONA KLASTER (DISTINCT SEGMENT GLASS CARDS) ---------------- */
     .persona-card {
         position: relative;
         overflow: hidden;
-        background: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 16px;
-        padding: 18px 20px;
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-radius: 18px;
+        padding: 20px 22px;
         margin-bottom: 16px;
-        color: #0F172A;
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-        transition: transform 0.24s ease, box-shadow 0.24s ease, border-color 0.24s ease;
+        color: #F1F5F9;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
         animation: fadeSlideUp 0.45s ease-out;
-    }
-    .persona-card::after {
-        content: "";
-        position: absolute;
-        top: 0; left: 0;
-        width: 40%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.16), transparent);
-        animation: shinySweep 7s ease-in-out infinite;
-        pointer-events: none;
     }
     .persona-card:hover {
         transform: translateY(-3px);
-        border-color: #EAB308;
-        box-shadow: 0 12px 26px rgba(15, 23, 42, 0.12);
+        box-shadow: 0 16px 34px rgba(0, 0, 0, 0.40);
     }
-    .persona-top {
+    .persona-header {
         display: flex;
-        justify-content: space-between;
-        align-items: flex-start;
-        gap: 10px;
-        margin-bottom: 12px;
+        align-items: center;
+        gap: 15px;
+        margin-bottom: 14px;
+    }
+    .persona-title-wrap {
+        flex: 1;
+        min-width: 0;
+    }
+    .persona-arch {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 3px;
     }
     .persona-card h4 {
         margin: 0;
-        font-size: 1.03rem;
-        font-weight: 800;
-        color: #0F172A;
+        font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        line-height: 1.25;
     }
     .pill-tag {
         display: inline-block;
-        padding: 4px 11px;
+        padding: 4px 10px;
         border-radius: 999px;
-        font-size: 0.70rem;
+        font-size: 0.69rem;
         font-weight: 800;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.05em;
         text-transform: uppercase;
         white-space: nowrap;
+    }
+    .risk-meter-wrap {
+        margin-bottom: 14px;
+    }
+    .risk-meter-top {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.74rem;
+        color: #CBD5E1;
+        margin-bottom: 5px;
+    }
+    .risk-meter-track {
+        width: 100%;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+    }
+    .risk-meter-fill {
+        height: 100%;
+        border-radius: 999px;
     }
     .persona-stats {
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 10px;
-        margin-bottom: 12px;
+        margin-bottom: 13px;
         padding: 10px 12px;
         border-radius: 12px;
-        background: #F8FAFC;
-        border: 1px solid #E2E8F0;
+        background: rgba(10, 12, 18, 0.55);
+        border: 1px solid rgba(255, 255, 255, 0.07);
     }
     .pstat-label {
-        font-size: 0.67rem;
-        color: #64748B;
+        font-size: 0.66rem;
+        color: #94A3B8;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
     }
     .pstat-val {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.96rem;
-        font-weight: 800;
-        color: #0F172A;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.02rem;
+        font-weight: 700;
+        color: #FFFFFF;
     }
     .persona-bullets {
         margin: 0;
         padding-left: 17px;
-        font-size: 0.84rem;
-        line-height: 1.56;
-        color: #334155;
+        font-size: 0.83rem;
+        line-height: 1.55;
+        color: #CBD5E1;
     }
     .persona-bullets li {
         margin-bottom: 4px;
+    }
+    .persona-bullets b {
+        color: #F8FAFC;
+    }
+
+    /* ---------------- TAB 4 VERDICT BANNER ---------------- */
+    .verdict-card {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+        backdrop-filter: blur(14px);
+        border-radius: 18px;
+        padding: 20px 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.30);
+    }
+    .verdict-main {
+        flex: 1;
+        min-width: 240px;
+    }
+    .verdict-kicker {
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        margin-bottom: 4px;
+    }
+    .verdict-title {
+        font-family: 'Space Grotesk', 'Plus Jakarta Sans', sans-serif;
+        font-size: 1.38rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin: 0 0 6px 0;
+    }
+    .verdict-action {
+        font-size: 0.86rem;
+        color: #E2E8F0;
+        line-height: 1.5;
+        margin: 0;
     }
 
     /* Sidebar dark chips */
@@ -609,7 +700,7 @@ render_html(
         gap: 11px;
         padding-bottom: 12px;
         margin-bottom: 10px;
-        border-bottom: 1px solid rgba(250, 204, 21, 0.22);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.09);
     }
     .side-model-grid {
         display: grid;
@@ -618,8 +709,8 @@ render_html(
         margin-top: 8px;
     }
     .side-chip {
-        background: #1C2230;
-        border: 1px solid rgba(250, 204, 21, 0.26);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.10);
         border-radius: 11px;
         padding: 9px 11px;
     }
@@ -630,25 +721,25 @@ render_html(
         letter-spacing: 0.05em;
     }
     .side-chip-v {
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.96rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.98rem;
         font-weight: 700;
         color: #FACC15;
     }
     .legend-card {
-        background: #1C2230;
-        border: 1px solid rgba(148, 163, 184, 0.24);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.10);
         border-radius: 11px;
         padding: 10px 12px;
         margin-top: 8px;
-        font-size: 0.78rem;
+        font-size: 0.77rem;
     }
     .legend-row {
         display: flex;
         align-items: center;
         gap: 8px;
         margin: 5px 0;
-        color: #F1F5F9;
+        color: #E2E8F0;
     }
     .swatch {
         width: 11px;
@@ -659,8 +750,8 @@ render_html(
     }
 
     [data-testid="stExpander"] {
-        background: #FFFFFF !important;
-        border: 1px solid #E2E8F0 !important;
+        background: rgba(255, 255, 255, 0.03) !important;
+        border: 1px solid rgba(255, 255, 255, 0.10) !important;
         border-radius: 14px !important;
         margin-top: 14px;
     }
@@ -668,13 +759,13 @@ render_html(
     .footer-bar {
         margin-top: 22px;
         padding: 14px 4px 0 4px;
-        border-top: 1px solid rgba(250, 204, 21, 0.24);
+        border-top: 1px solid rgba(255, 255, 255, 0.10);
         display: flex;
         justify-content: space-between;
         flex-wrap: wrap;
         gap: 8px;
         font-size: 0.80rem;
-        color: #CBD5E1;
+        color: #94A3B8;
     }
     .footer-bar strong {
         color: #FACC15;
@@ -719,14 +810,15 @@ NUM_STDS = pd.Series(ART["num_stds"])[NUM_COLS]
 CENT_Z = np.asarray(ART["centroids_num_z"], dtype=float)
 CENT_CAT = np.asarray(ART["centroids_cat"]).astype(str)
 ORDER = sorted(PERSONA, key=lambda c: PERSONA[c]["prioritas"])
-COLOR = {c: SEGMENT_PALETTE[i % len(SEGMENT_PALETTE)] for i, c in enumerate(ORDER)}
+COLOR = {c: RISK_SPECTRUM[i % len(RISK_SPECTRUM)] for i, c in enumerate(ORDER)}
+MARKER = {c: SEGMENT_MARKERS[i % len(SEGMENT_MARKERS)] for i, c in enumerate(ORDER)}
 LABEL = {c: f"K{c} | {PERSONA[c]['persona']}" for c in ORDER}
 BASELINE = DF["Churn_Flag"].mean() * 100
 DF["Segmen"] = DF["Cluster"].map(LABEL)
 
 
 # ==============================================================================
-# STATE NAVIGASI ALUR 4 TAHAP
+# STATE NAVIGASI & PRESET SIMULATOR TAB 4
 # ==============================================================================
 STAGES = [
     ("01 | Diagnosis & EDA", "01", "Audit & EDA"),
@@ -737,16 +829,37 @@ STAGES = [
 if "active_stage" not in st.session_state:
     st.session_state["active_stage"] = 0
 
+SIM_DEFAULTS = {
+    "sim_internet": "Fiber optic",
+    "sim_tenure": 5,
+    "sim_monthly": 85.0,
+    "sim_addons": 1,
+    "sim_senior": "No",
+    "sim_partner": "No",
+    "sim_dependents": "No",
+    "sim_paperless": "Yes",
+    "sim_contract": "Month-to-month",
+    "sim_payment": "Electronic check",
+    "sim_gamma": float(ART["final_gamma"]),
+}
+for k_sim, v_sim in SIM_DEFAULTS.items():
+    if k_sim not in st.session_state:
+        st.session_state[k_sim] = v_sim
+
 
 def set_stage(idx: int):
     st.session_state["active_stage"] = idx
 
 
+def apply_sim_preset(preset_dict: dict):
+    for k_sim, v_sim in preset_dict.items():
+        st.session_state[k_sim] = v_sim
+
+
 # ==============================================================================
-# HELPER UI RINGKAS, SHINY KPI & PLOTLY
+# HELPER UI RINGKAS, ANIMATED GLASS KPI & CLEAN PLOTLY
 # ==============================================================================
 def workspace_container(key_name: str = "main_workspace"):
-    """Buat wadah konten terang dengan class CSS .st-key-<key_name> (Streamlit >= 1.39)."""
     try:
         return st.container(border=True, key=key_name)
     except TypeError:
@@ -782,28 +895,36 @@ def shorten_strategy(strategy_text: str) -> str:
     return ". ".join(parts[:2]) + "."
 
 
-def render_animated_kpis(cards_data: list, height: int = 158):
-    """Render KPI Card terang dengan aksen Hitam-Kuning, efek shiny, dan animasi angka count-up."""
+def segment_archetype_label(persona_name: str) -> str:
+    p = persona_name.lower()
+    stage = "PENDATANG BARU" if "pendatang" in p else ("LOYALIS" if "loyalis" in p else "BERKEMBANG")
+    tier = "PREMIUM" if "premium" in p else "HEMAT"
+    net = "NON-INTERNET" if "tanpa internet" in p and "dsl" not in p else ("FIBER" if "fiber" in p else "DSL / NON-NET")
+    return f"{stage} • {tier} • {net}"
+
+
+def render_animated_kpis(cards_data: list, height: int = 152):
+    """Render Dark Glass KPI Cards yang clean dengan animasi angka count-up halus (tanpa kilau berlebihan)."""
     payload = json.dumps(cards_data)
     cols = len(cards_data)
     html_block = f"""
     <!DOCTYPE html>
     <html>
     <head>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
     <style>
       * {{ box-sizing: border-box; margin: 0; padding: 0; }}
       body {{
         background: transparent;
-        font-family: 'Inter', sans-serif;
-        color: #0F172A;
+        font-family: 'Plus Jakarta Sans', sans-serif;
+        color: #F8FAFC;
         overflow: hidden;
         padding: 4px 2px;
       }}
       .kpi-grid {{
         display: grid;
         grid-template-columns: repeat({cols}, minmax(0, 1fr));
-        gap: 16px;
+        gap: 14px;
       }}
       @media (max-width: 780px) {{
         .kpi-grid {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
@@ -811,45 +932,30 @@ def render_animated_kpis(cards_data: list, height: int = 158):
       .kpi-card {{
         position: relative;
         overflow: hidden;
-        background: linear-gradient(160deg, #FFFFFF 0%, #FFFDF5 100%);
-        border: 1px solid #E2E8F0;
+        background: linear-gradient(155deg, rgba(255, 255, 255, 0.065) 0%, rgba(255, 255, 255, 0.02) 100%);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.11);
         border-radius: 16px;
         padding: 16px 18px;
-        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.07);
-        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        transition: transform 0.22s ease, border-color 0.22s ease;
         opacity: 0;
-        transform: translateY(10px);
-        animation: cardIn 0.5s ease forwards;
+        transform: translateY(8px);
+        animation: cardIn 0.45s ease forwards;
       }}
       .kpi-card:hover {{
-        transform: translateY(-4px);
-        border-color: #EAB308;
-        box-shadow: 0 14px 28px rgba(15, 23, 42, 0.13), 0 0 0 2px rgba(250, 204, 21, 0.26);
+        transform: translateY(-3px);
+        border-color: var(--accent, #FACC15);
       }}
       .kpi-card::before {{
         content: "";
         position: absolute;
         top: 0; left: 0; right: 0;
-        height: 4px;
-        background: var(--accent, #EAB308);
-      }}
-      .kpi-card::after {{
-        content: "";
-        position: absolute;
-        top: 0; left: 0;
-        width: 46%; height: 100%;
-        background: linear-gradient(90deg, transparent, rgba(250, 204, 21, 0.26), rgba(255, 255, 255, 0.55), transparent);
-        animation: sweep 4.6s ease-in-out infinite;
-        pointer-events: none;
+        height: 3px;
+        background: var(--accent, #FACC15);
       }}
       @keyframes cardIn {{
         to {{ opacity: 1; transform: translateY(0); }}
-      }}
-      @keyframes sweep {{
-        0%   {{ transform: translateX(-160%) skewX(-24deg); opacity: 0; }}
-        18%  {{ opacity: 1; }}
-        52%  {{ transform: translateX(280%) skewX(-24deg); opacity: 0; }}
-        100% {{ transform: translateX(280%) skewX(-24deg); opacity: 0; }}
       }}
       .kpi-head {{
         display: flex;
@@ -860,34 +966,35 @@ def render_animated_kpis(cards_data: list, height: int = 158):
       }}
       .kpi-label {{
         font-size: 0.72rem;
-        font-weight: 800;
+        font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #475569;
+        letter-spacing: 0.07em;
+        color: #94A3B8;
       }}
       .kpi-pill {{
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 0.64rem;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 0.65rem;
         font-weight: 700;
-        padding: 3px 8px;
+        padding: 2px 8px;
         border-radius: 999px;
-        background: #0F172A;
-        color: #FACC15;
+        background: rgba(250, 204, 21, 0.14);
+        border: 1px solid rgba(250, 204, 21, 0.32);
+        color: #FDE047;
         white-space: nowrap;
       }}
       .kpi-val {{
-        font-family: 'JetBrains Mono', monospace;
-        font-size: 1.82rem;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        line-height: 1.15;
-        color: #0F172A;
+        font-family: 'Space Grotesk', sans-serif;
+        font-size: 1.92rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.12;
+        color: #FFFFFF;
         margin-bottom: 7px;
       }}
       .kpi-sub {{
         font-size: 0.78rem;
-        color: #334155;
-        font-weight: 600;
+        color: #CBD5E1;
+        font-weight: 500;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -911,8 +1018,8 @@ def render_animated_kpis(cards_data: list, height: int = 158):
         cards.forEach((c, idx) => {{
           const el = document.createElement("div");
           el.className = "kpi-card";
-          el.style.setProperty("--accent", c.accent || "#EAB308");
-          el.style.animationDelay = (idx * 90) + "ms";
+          el.style.setProperty("--accent", c.accent || "#FACC15");
+          el.style.animationDelay = (idx * 80) + "ms";
           const valId = "kpi_val_" + idx;
           el.innerHTML = `
             <div class="kpi-head">
@@ -927,7 +1034,7 @@ def render_animated_kpis(cards_data: list, height: int = 158):
           if (c.target !== null && c.target !== undefined && !isNaN(c.target)) {{
             const target = Number(c.target);
             const decimals = c.decimals || 0;
-            const duration = 900 + idx * 140;
+            const duration = 850 + idx * 120;
             const start = performance.now();
             const node = document.getElementById(valId);
 
@@ -952,34 +1059,34 @@ def render_animated_kpis(cards_data: list, height: int = 158):
     components.html(html_block, height=height, scrolling=False)
 
 
-def show(fig, height: int = 380, legend_top: bool = True):
-    """Render grafik Plotly berlatar putih bersih, teks gelap tajam, dan hover detail Hitam-Kuning."""
+def show(fig, height: int = 370, legend_top: bool = True):
+    """Render grafik Plotly ultra-clean transparan di atas glass gelap, tanpa garis outline hitam."""
     fig.update_layout(
         height=height,
-        template="plotly_white",
-        paper_bgcolor="#FFFFFF",
-        plot_bgcolor="#FAFAFA",
-        font=dict(family="Inter, sans-serif", size=12, color=TEXT_DARK),
-        title=dict(font=dict(size=14, color=TEXT_DARK), x=0.02, xanchor="left"),
-        margin=dict(l=20, r=20, t=58, b=26),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0, 0, 0, 0)",
+        plot_bgcolor="rgba(0, 0, 0, 0)",
+        font=dict(family="Plus Jakarta Sans, sans-serif", size=12, color=TEXT_MAIN),
+        title=dict(font=dict(family="Space Grotesk, sans-serif", size=14.5, color=TEXT_MAIN), x=0.01, xanchor="left"),
+        margin=dict(l=18, r=18, t=54, b=24),
         legend_title_text="",
         hoverlabel=dict(
-            bgcolor="#0F172A",
-            bordercolor=GOLD_BRIGHT,
-            font=dict(family="Inter, sans-serif", size=12, color="#F8FAFC"),
+            bgcolor="#121622",
+            bordercolor=GOLD,
+            font=dict(family="Plus Jakarta Sans, sans-serif", size=12, color="#F8FAFC"),
         ),
     )
     fig.update_xaxes(
-        gridcolor="#E2E8F0",
-        zerolinecolor="#CBD5E1",
-        tickfont=dict(color="#1E293B"),
-        title_font=dict(color="#334155"),
+        showgrid=False,
+        zeroline=False,
+        tickfont=dict(color="#CBD5E1"),
+        title_font=dict(color="#94A3B8"),
     )
     fig.update_yaxes(
-        gridcolor="#E2E8F0",
-        zerolinecolor="#CBD5E1",
-        tickfont=dict(color="#1E293B"),
-        title_font=dict(color="#334155"),
+        gridcolor="rgba(255, 255, 255, 0.07)",
+        zeroline=False,
+        tickfont=dict(color="#CBD5E1"),
+        title_font=dict(color="#94A3B8"),
     )
     if legend_top:
         fig.update_layout(
@@ -989,15 +1096,14 @@ def show(fig, height: int = 380, legend_top: bool = True):
                 y=1.01,
                 xanchor="right",
                 x=1.0,
-                bgcolor="rgba(255,255,255,0.85)",
-                font=dict(size=11, color="#0F172A"),
+                bgcolor="rgba(0, 0, 0, 0)",
+                font=dict(size=11, color="#E2E8F0"),
             )
         )
     st.plotly_chart(fig, width="stretch", config=PLOT_CFG)
 
 
 def render_step_footer(prev_idx, next_idx, summary_text: str):
-    """Bilah navigasi interaktif antar-tahap di bagian bawah workspace."""
     st.divider()
     c_txt, c_btn = st.columns([2.4, 1], vertical_alignment="center")
     with c_txt:
@@ -1025,7 +1131,7 @@ def render_step_footer(prev_idx, next_idx, summary_text: str):
 
 
 # ==============================================================================
-# SIDEBAR: BRAND LOGO, FILTER, PARAMETER MODEL & LEGENDA WARNA
+# SIDEBAR: BRAND LOGO, FILTER, PARAMETER MODEL & SPEKTRUM RISIKO
 # ==============================================================================
 with st.sidebar:
     render_html(
@@ -1033,8 +1139,8 @@ with st.sidebar:
         <div class="side-brand">
             {LOGO_SVG_SIDEBAR}
             <div>
-                <div style="font-family:'JetBrains Mono',monospace;font-size:0.66rem;color:#FACC15;letter-spacing:0.10em;font-weight:700;">TELCO INTEL</div>
-                <div style="font-size:1.02rem;font-weight:800;color:#FFFFFF;line-height:1.2;">K-Prototypes Lab</div>
+                <div style="font-family:'Space Grotesk',sans-serif;font-size:0.68rem;color:#FACC15;letter-spacing:0.10em;font-weight:700;">TELCO INTEL</div>
+                <div style="font-size:1.00rem;font-weight:800;color:#FFFFFF;line-height:1.2;">K-Prototypes Lab</div>
             </div>
         </div>
         """
@@ -1058,7 +1164,7 @@ with st.sidebar:
         f"""
         <div class="side-chip" style="margin-top:8px;">
             <div class="side-chip-k">Populasi Tampil</div>
-            <div class="side-chip-v" style="font-size:1.14rem;">{len(FDF):,} <span style="font-size:0.75rem;color:#CBD5E1;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
+            <div class="side-chip-v" style="font-size:1.15rem;">{len(FDF):,} <span style="font-size:0.75rem;color:#CBD5E1;">/ {len(DF):,} ({len(FDF)/len(DF)*100:.1f}%)</span></div>
         </div>
         """
     )
@@ -1067,7 +1173,7 @@ with st.sidebar:
     st.divider()
     render_html(
         f"""
-        <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#FACC15;letter-spacing:0.08em;font-weight:700;">MODEL AKTIF</div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:0.70rem;color:#FACC15;letter-spacing:0.08em;font-weight:700;">MODEL AKTIF</div>
         <div class="side-model-grid">
             <div class="side-chip"><div class="side-chip-k">Klaster (k)</div><div class="side-chip-v">{ART['final_k']}</div></div>
             <div class="side-chip"><div class="side-chip-k">Gamma</div><div class="side-chip-v">{ART['final_gamma']}</div></div>
@@ -1084,12 +1190,12 @@ with st.sidebar:
     st.divider()
     render_html(
         """
-        <div style="font-family:'JetBrains Mono',monospace;font-size:0.70rem;color:#FACC15;letter-spacing:0.08em;font-weight:700;">STANDAR WARNA</div>
+        <div style="font-family:'Space Grotesk',sans-serif;font-size:0.70rem;color:#FACC15;letter-spacing:0.08em;font-weight:700;">SPEKTRUM PRIORITAS</div>
         <div class="legend-card">
-            <div class="legend-row"><span class="swatch" style="background:#EAB308;"></span><span><b>Yes / Prioritas 1</b> (Kuning)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#64748B;"></span><span><b>No / Baseline</b> (Abu-abu)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#EA580C;"></span><span><b>Prioritas 2</b> (Amber)</span></div>
-            <div class="legend-row"><span class="swatch" style="background:#0284C7;"></span><span><b>Prioritas 3</b> (Biru)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#EF4444;"></span><span><b>Prioritas 1</b> (Risiko Tertinggi)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#F97316;"></span><span><b>Prioritas 2</b> (Risiko Sedang)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#F59E0B;"></span><span><b>Prioritas 3</b> (Risiko Rendah)</span></div>
+            <div class="legend-row"><span class="swatch" style="background:#FACC15;"></span><span><b>Prioritas 4</b> (Sangat Stabil)</span></div>
         </div>
         """
     )
@@ -1097,11 +1203,10 @@ with st.sidebar:
     st.divider()
     render_html(
         """
-        <div style="font-size:0.75rem;color:#CBD5E1;line-height:1.55;">
-            <div style="color:#FACC15;font-weight:700;">Tugas Mata Kuliah Data Mining</div>
-            <div>Departemen Statistika, FSAD ITS</div>
-            <div style="margin-top:6px;color:#FFFFFF;font-weight:700;">Baiq Bening Rahmadiani</div>
-            <div style="font-family:'JetBrains Mono',monospace;color:#FDE047;">NRP 5003241094</div>
+        <div style="font-size:0.76rem;color:#94A3B8;line-height:1.55;">
+            <div style="color:#FACC15;font-weight:700;">Data Mining and Visualization</div>
+            <div style="margin-top:5px;color:#F8FAFC;font-weight:700;">Baiq Bening Rahmadiani</div>
+            <div style="font-family:'Space Grotesk',sans-serif;color:#FDE047;">5003241094</div>
         </div>
         """
     )
@@ -1113,7 +1218,7 @@ if FDF.empty:
 
 
 # ==============================================================================
-# HERO BANNER + NAVIGASI PIL MEMBULAT (4 TAHAP INTERAKTIF)
+# HERO BANNER + NAVIGASI PIL MEMBULAT
 # ==============================================================================
 active_idx = st.session_state["active_stage"]
 flow_pills = []
@@ -1129,13 +1234,13 @@ render_html(
             <div class="hero-brand">
                 {LOGO_SVG_HERO}
                 <div>
-                    <div class="hero-kicker"><span class="pulse-dot"></span><span>Tugas Mata Kuliah Data Mining | Departemen Statistika ITS</span></div>
-                    <h1 class="hero-title">Telco Customer Churn Intelligence</h1>
+                    <div class="hero-kicker">Data Mining and Visualization</div>
+                    <h1 class="hero-title">Telco Customer <span>Churn Intelligence</span></h1>
                 </div>
             </div>
             <div class="hero-credit">
                 <div class="hero-credit-name">Baiq Bening Rahmadiani</div>
-                <div class="hero-credit-nrp">NRP 5003241094</div>
+                <div class="hero-credit-nrp">5003241094</div>
             </div>
         </div>
         <div class="hero-flow">{flow_html}</div>
@@ -1156,18 +1261,18 @@ for idx, (label_btn, _, _) in enumerate(STAGES):
 
 
 # ==============================================================================
-# WORKSPACE TERANG (st.container(border=True) -> SEMUA TEKS GELAP TAJAM!)
+# WORKSPACE DARK GLASS (TRANSPARAN, MODERN, TEKS CERAH 100% TERBACA)
 # ==============================================================================
 with workspace_container("main_workspace"):
 
     # ------------------------------------------------------------------ TAHAP 01
     if active_idx == 0:
         stage_bullets(
-            "TAHAP 01 : DIAGNOSIS SKALA CHURN & POLA DATA CAMPURAN",
+            "TAHAP 01 : DIAGNOSIS CHURN & POLA DATA CAMPURAN",
             [
-                "<b>Tujuan:</b> Mengukur kebocoran pendapatan bulanan (MRR) dan memetakan pemicu churn sebelum klastering.",
-                "<b>Prinsip Unsupervised:</b> Label <b>Churn</b> tidak masuk ke model K-Prototypes; hanya untuk validasi eksternal.",
-                "<b>Kode Warna:</b> <b>Kuning</b> = <b>Yes / Churn</b>, <b>Abu-abu</b> = <b>No / Bertahan</b>.",
+                "<b>Fokus:</b> Mengukur dampak pendapatan bulanan (MRR) dan memetakan pemicu churn sebelum klastering.",
+                "<b>Unsupervised:</b> Label <b>Churn</b> tidak masuk ke K-Prototypes; hanya dipakai untuk validasi eksternal.",
+                "<b>Warna Biner:</b> <b>Kuning</b> selalu menandai <b>Yes</b>, sedangkan <b>No</b> memakai slate transparan.",
             ],
         )
 
@@ -1188,7 +1293,7 @@ with workspace_container("main_workspace"):
                     "prefix": "",
                     "suffix": "",
                     "sub": f"{int(FDF['Churn_Flag'].sum()):,} pelanggan berstatus churn",
-                    "accent": "#0F172A",
+                    "accent": GOLD,
                     "badge": "POPULASI",
                 },
                 {
@@ -1198,7 +1303,7 @@ with workspace_container("main_workspace"):
                     "prefix": "",
                     "suffix": "%",
                     "sub": f"{delta_bl:+.2f} pp vs baseline {BASELINE:.2f}%",
-                    "accent": "#EAB308",
+                    "accent": CRIMSON,
                     "badge": "CHURN = YES",
                 },
                 {
@@ -1208,7 +1313,7 @@ with workspace_container("main_workspace"):
                     "prefix": "$",
                     "suffix": "",
                     "sub": f"{risk_pct:.2f}% dari total MRR {fmt_usd(mrr)}",
-                    "accent": "#EA580C",
+                    "accent": ORANGE,
                     "badge": "MRR RISK",
                 },
                 {
@@ -1219,11 +1324,11 @@ with workspace_container("main_workspace"):
                     "prefix": "$",
                     "suffix": "",
                     "sub": f"vs {fmt_usd(avg_no)} (bertahan)" if pd.notna(avg_no) else "-",
-                    "accent": "#0284C7",
+                    "accent": AMBER,
                     "badge": "PER BULAN",
                 },
             ],
-            height=158,
+            height=152,
         )
 
         section_header("Simpson's Paradox pada Jumlah Add-Ons")
@@ -1243,15 +1348,20 @@ with workspace_container("main_workspace"):
                 .reset_index()
             )
             sp["Churn"] *= 100
-            bar_color = GOLD if mode.startswith("Khusus") else GRAY_NEUTRAL
+            if mode.startswith("Khusus"):
+                # Gradien hangat dari merah (0 add-on rawan) ke kuning (6 add-on aman)
+                bar_colors = ["#EF4444", "#F25C38", "#F97316", "#F59E0B", "#EAB308", "#FACC15", "#FEF08A"][: len(sp)]
+            else:
+                bar_colors = [SLATE_GLASS] * len(sp)
+
             fig = go.Figure(
                 go.Bar(
                     x=sp["Total_AddOns"],
                     y=sp["Churn"],
-                    marker=dict(color=bar_color, line=dict(color="#0F172A", width=0.8)),
+                    marker=dict(color=bar_colors, line=dict(width=0)),
                     text=sp["Churn"].map(lambda v: f"{v:.1f}%"),
                     textposition="outside",
-                    textfont=dict(color=TEXT_DARK, size=11),
+                    textfont=dict(color=TEXT_MAIN, size=11),
                     customdata=np.stack([sp["Jumlah"], sp["Churn_Count"], sp["Avg_MC"]], axis=-1),
                     hovertemplate=(
                         "<b>Total Add-Ons: %{x} layanan</b><br>"
@@ -1267,6 +1377,7 @@ with workspace_container("main_workspace"):
                 xaxis_title="Total_AddOns (0 sampai 6)",
                 yaxis_title="Churn Rate (%)",
                 yaxis_range=[0, max(float(sp["Churn"].max()) * 1.18, 10)],
+                bargap=0.28,
             )
             fig.update_xaxes(dtick=1)
             show(fig, 355, legend_top=False)
@@ -1275,7 +1386,7 @@ with workspace_container("main_workspace"):
             insight_bullets(
                 [
                     f"<b>Data gabungan bias:</b> 0 add-on tampak aman (21,4%) karena campur {len(no_net):,} pelanggan tanpa internet (churn {no_net['Churn_Flag'].mean() * 100:.1f}%).",
-                    "<b>Khusus internet:</b> 0 add-on justru paling rawan (<b>52,2%</b>) dan turun konsisten ke <b>5,3%</b> pada 6 add-on.",
+                    "<b>Khusus internet:</b> 0 add-on justru paling rawan (<b>52,2%</b>) lalu turun konsisten ke <b>5,3%</b> pada 6 add-on.",
                 ]
             )
 
@@ -1296,10 +1407,12 @@ with workspace_container("main_workspace"):
                     z=hm_rate.round(2).values,
                     x=hm_rate.columns.tolist(),
                     y=hm_rate.index.tolist(),
-                    colorscale=HEATMAP_GOLD_LIGHT,
+                    colorscale=HEATMAP_WARM_DARK,
+                    xgap=4,
+                    ygap=4,
                     text=np.where(np.isnan(hm_rate.values), "-", np.char.add(np.round(hm_rate.values, 1).astype(str), "%")),
                     texttemplate="<b>%{text}</b>",
-                    textfont=dict(size=12, color="#0F172A"),
+                    textfont=dict(size=12, color="#FFFFFF"),
                     customdata=custom_hm,
                     hovertemplate=(
                         "<b>Kontrak: %{y}</b><br>"
@@ -1309,11 +1422,11 @@ with workspace_container("main_workspace"):
                         "MRR at Risk: $%{customdata[1]:,.2f}/bln"
                         "<extra></extra>"
                     ),
-                    colorbar=dict(title="Churn (%)", tickfont=dict(color="#1E293B")),
+                    colorbar=dict(title="Churn (%)", tickfont=dict(color="#CBD5E1"), outlinewidth=0),
                 )
             )
             fig.update_layout(title="Hotspot 1: Contract vs PaymentMethod")
-            show(fig, 370, legend_top=False)
+            show(fig, 365, legend_top=False)
 
         with c2:
             it = (
@@ -1336,10 +1449,10 @@ with workspace_container("main_workspace"):
                             name=f"TechSupport: {status}",
                             x=sub["InternetService"],
                             y=sub["Churn_Rate"],
-                            marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.7)),
+                            marker=dict(color=BINARY_COLORS[status], line=dict(width=0)),
                             text=sub["Churn_Rate"].map(lambda v: f"{v:.1f}%"),
                             textposition="outside",
-                            textfont=dict(color=TEXT_DARK, size=11),
+                            textfont=dict(color=TEXT_MAIN, size=11),
                             customdata=np.stack([sub["Jumlah"], sub["Churn_N"]], axis=-1),
                             hovertemplate=(
                                 "<b>Internet: %{x}</b><br>"
@@ -1352,12 +1465,14 @@ with workspace_container("main_workspace"):
                     )
                 fig.update_layout(
                     barmode="group",
+                    bargap=0.26,
+                    bargroupgap=0.10,
                     title="Hotspot 2: InternetService vs TechSupport",
                     xaxis_title="InternetService",
                     yaxis_title="Churn Rate (%)",
                     yaxis_range=[0, max(float(it["Churn_Rate"].max()) * 1.22, 10)],
                 )
-                show(fig, 370, legend_top=True)
+                show(fig, 365, legend_top=True)
 
         with st.expander("Lihat Distribusi 3 Fitur Numerik & Ringkasan Audit 10 Fitur"):
             cols = st.columns(3, gap="medium")
@@ -1373,8 +1488,8 @@ with workspace_container("main_workspace"):
                                 x=sub_vals,
                                 name=f"Churn: {status}",
                                 histnorm="percent",
-                                opacity=0.72 if status == "Yes" else 0.55,
-                                marker=dict(color=BINARY_COLORS[status], line=dict(color="#0F172A", width=0.4)),
+                                opacity=0.78 if status == "Yes" else 0.48,
+                                marker=dict(color=BINARY_COLORS[status], line=dict(width=0)),
                                 xbins=xbins,
                                 nbinsx=None if var == "Total_AddOns" else 26,
                                 hovertemplate=f"<b>{var}: %{{x}}{unit}</b><br>Churn = <b>{status}</b><br>Proporsi: <b>%{{y:.2f}}%</b><extra></extra>",
@@ -1383,7 +1498,7 @@ with workspace_container("main_workspace"):
                     fig.update_layout(barmode="overlay", title=var, xaxis_title=var, yaxis_title="%")
                     if var == "Total_AddOns":
                         fig.update_xaxes(dtick=1)
-                    show(fig, 285, legend_top=True)
+                    show(fig, 280, legend_top=True)
 
             st.markdown(
                 f"""
@@ -1391,25 +1506,25 @@ with workspace_container("main_workspace"):
 - **Data Cleaning:** 7.043 baris, 0 duplikat `customerID`, 11 spasi kosong di `TotalCharges` (`tenure = 0`) diisi `0`.
 - **3 Numerik (z-score `ddof=0`):** `{', '.join(NUM_COLS)}`
 - **7 Kategorik:** `{', '.join(CAT_COLS)}`
-- **Dikeluarkan:** `customerID` (ID), `Churn` (validasi eksternal), `TotalCharges` ($r = 0,9996$), `gender` (50:50), `PhoneService` (90,3% Yes), `MultipleLines` (redundan), 6 add-on (diringkas ke `Total_AddOns`), `Charge_Shock_Ratio` (tanpa daya pembeda).
+- **Dikeluarkan:** `customerID`, `Churn` (validasi eksternal), `TotalCharges` ($r = 0,9996$), `gender` (50:50), `PhoneService` (90,3% Yes), `MultipleLines`, 6 add-on (diringkas ke `Total_AddOns`), `Charge_Shock_Ratio`.
 """
             )
 
         render_step_footer(
             None,
             1,
-            "Hotspot churn terkumpul pada kontrak bulanan, Electronic check, dan Fiber optic tanpa TechSupport. Lanjut kalibrasi parameter K-Prototypes.",
+            "Hotspot churn terkumpul pada kontrak bulanan, Electronic check, dan Fiber optic tanpa TechSupport. Lanjut kalibrasi K-Prototypes.",
         )
 
     # ------------------------------------------------------------------ TAHAP 02
     elif active_idx == 1:
         fk = ART["final_k"]
         stage_bullets(
-            "TAHAP 02 : PENENTUAN PARAMETER OPTIMAL K-PROTOTYPES",
+            "TAHAP 02 : KALIBRASI PARAMETER K-PROTOTYPES",
             [
-                "<b>Pemilihan k:</b> Gabungan Elbow Curve (Cost), Gower Silhouette (sampel n = 2.000), dan parsimoni bisnis.",
-                "<b>Uji Gamma:</b> Mengukur stabilitas klaster saat bobot kategorik diubah dari 0,25 hingga 2,0.",
-                "<b>Inisialisasi:</b> Membandingkan stabilitas hasil metode <b>Cao</b> vs <b>Huang</b>.",
+                "<b>Pemilihan k:</b> Gabungan Elbow Curve (Cost), Gower Silhouette (n = 2.000), dan parsimoni bisnis.",
+                "<b>Uji Gamma:</b> Menguji kestabilan segmen saat bobot kategorik diubah dari 0,25 ke 2,0.",
+                "<b>Inisialisasi:</b> Membandingkan konvergensi metode <b>Cao</b> vs <b>Huang</b>.",
             ],
         )
 
@@ -1422,8 +1537,8 @@ with workspace_container("main_workspace"):
                     x=K_EVAL["k"],
                     y=K_EVAL["Cost"],
                     mode="lines+markers",
-                    line=dict(color="#0F172A", width=3),
-                    marker=dict(size=10, color=GOLD_BRIGHT, line=dict(color="#0F172A", width=2)),
+                    line=dict(color=GOLD, width=3),
+                    marker=dict(size=9, color=GOLD),
                     name="Cost",
                     customdata=np.stack([penurunan, K_EVAL["Min_Cluster_Pct"]], axis=-1),
                     hovertemplate=(
@@ -1443,16 +1558,16 @@ with workspace_container("main_workspace"):
                     text=f"Terpilih: k = {fk}",
                     showarrow=True,
                     arrowhead=2,
-                    arrowcolor="#0F172A",
+                    arrowcolor=CRIMSON,
                     ax=46,
-                    ay=-40,
-                    bgcolor="#0F172A",
-                    bordercolor=GOLD_BRIGHT,
-                    font=dict(color=GOLD_BRIGHT, size=11),
+                    ay=-38,
+                    bgcolor="#171B26",
+                    bordercolor=CRIMSON,
+                    font=dict(color="#FCA5A5", size=11),
                 )
             fig.update_layout(title="Elbow Curve (Total Cost)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Cost")
             fig.update_xaxes(dtick=1)
-            show(fig, 365, legend_top=False)
+            show(fig, 360, legend_top=False)
 
         with c2:
             fig = go.Figure(
@@ -1460,8 +1575,8 @@ with workspace_container("main_workspace"):
                     x=K_EVAL["k"],
                     y=K_EVAL["Gower_Silhouette"],
                     mode="lines+markers",
-                    line=dict(color="#0284C7", width=3),
-                    marker=dict(size=10, color="#FFFFFF", line=dict(color="#0284C7", width=2.5)),
+                    line=dict(color=ORANGE, width=3),
+                    marker=dict(size=9, color=ORANGE),
                     name="Gower Silhouette",
                     customdata=np.stack([K_EVAL["Min_Cluster_Pct"], K_EVAL["Churn_Spread_%"]], axis=-1),
                     hovertemplate=(
@@ -1480,16 +1595,16 @@ with workspace_container("main_workspace"):
                     text=f"Terpilih: k = {fk}",
                     showarrow=True,
                     arrowhead=2,
-                    arrowcolor="#0F172A",
+                    arrowcolor=CRIMSON,
                     ax=46,
-                    ay=40,
-                    bgcolor="#0F172A",
-                    bordercolor=GOLD_BRIGHT,
-                    font=dict(color=GOLD_BRIGHT, size=11),
+                    ay=38,
+                    bgcolor="#171B26",
+                    bordercolor=CRIMSON,
+                    font=dict(color="#FCA5A5", size=11),
                 )
             fig.update_layout(title="Gower Silhouette (n = 2.000)", xaxis_title="Jumlah Klaster (k)", yaxis_title="Silhouette")
             fig.update_xaxes(dtick=1)
-            show(fig, 365, legend_top=False)
+            show(fig, 360, legend_top=False)
 
         insight_bullets(
             [
@@ -1506,10 +1621,10 @@ with workspace_container("main_workspace"):
                 x=gcao["gamma"].astype(str),
                 y=gcao["Churn_Spread_%"],
                 name="Rentang Churn (pp)",
-                marker=dict(color=GOLD, line=dict(color="#0F172A", width=0.8)),
+                marker=dict(color=ORANGE, opacity=0.85, line=dict(width=0)),
                 text=gcao["Churn_Spread_%"].map(lambda v: f"{v:.1f}%"),
                 textposition="outside",
-                textfont=dict(color=TEXT_DARK, size=11),
+                textfont=dict(color=TEXT_MAIN, size=11),
                 customdata=np.stack([gcao["Churn_Min_%"], gcao["Churn_Max_%"], gcao["Min_Cluster_Pct"]], axis=-1),
                 hovertemplate=(
                     "<b>Gamma: %{x}</b><br>"
@@ -1527,8 +1642,8 @@ with workspace_container("main_workspace"):
                 y=gcao["Gower_Silhouette"],
                 name="Gower Silhouette",
                 mode="lines+markers",
-                line=dict(color="#0F172A", width=3),
-                marker=dict(size=10, color="#FFFFFF", line=dict(color="#0F172A", width=2.5)),
+                line=dict(color=GOLD, width=3),
+                marker=dict(size=9, color=GOLD),
                 customdata=gcao["Cost"],
                 hovertemplate=(
                     "<b>Gamma: %{x}</b><br>"
@@ -1541,8 +1656,8 @@ with workspace_container("main_workspace"):
         )
         fig.update_yaxes(title_text="Rentang Churn (pp)", secondary_y=False, range=[0, float(gcao["Churn_Spread_%"].max()) * 1.24])
         fig.update_yaxes(title_text="Gower Silhouette", secondary_y=True)
-        fig.update_layout(title="Stabilitas Rentang Churn vs Gower Silhouette", xaxis_title="Bobot Gamma")
-        show(fig, 380, legend_top=True)
+        fig.update_layout(title="Stabilitas Rentang Churn vs Gower Silhouette", xaxis_title="Bobot Gamma", bargap=0.40)
+        show(fig, 375, legend_top=True)
 
         init_tbl = G_EVAL[G_EVAL["gamma"] == 0.5][
             ["init", "Cost", "Gower_Silhouette", "Churn_Min_%", "Churn_Max_%", "Churn_Spread_%", "Min_Cluster_Pct"]
@@ -1592,7 +1707,7 @@ with workspace_container("main_workspace"):
         render_step_footer(
             0,
             2,
-            f"Konfigurasi final terkunci pada k = {fk}, gamma = {ART['final_gamma']}, init = {ART['final_init']}. Lanjut melihat profil 4 persona & survival.",
+            f"Model final terkunci pada k = {fk}, gamma = {ART['final_gamma']}, init = {ART['final_init']}. Lanjut melihat 4 persona & survival.",
         )
 
     # ------------------------------------------------------------------ TAHAP 03
@@ -1600,9 +1715,9 @@ with workspace_container("main_workspace"):
         stage_bullets(
             "TAHAP 03 : PROFIL 4 PERSONA, DAMPAK REVENUE & DAYA TAHAN",
             [
-                "<b>Validasi Eksternal:</b> Klaster diurutkan dari risiko churn tertinggi (<b>Prioritas 1 - Kuning</b>) ke paling stabil.",
-                "<b>Dimensi Waktu:</b> Kurva <b>Kaplan-Meier</b> menunjukkan bulan kritis penurunan retensi tiap segmen.",
-                "<b>Aksi Langsung:</b> Daftar pelanggan aktif berisiko tinggi tersedia untuk diunduh dalam format CSV.",
+                "<b>Spektrum Warna Segmen:</b> Makin tinggi prioritas risiko makin <b>Merah</b>, makin stabil makin <b>Kuning</b>.",
+                "<b>Identitas Unik:</b> Setiap segmen dibedakan lewat ilustrasi karakter, arketipe layanan, dan meter risiko churn.",
+                "<b>Daya Tahan:</b> Kurva <b>Kaplan-Meier</b> memetakan bulan kritis tiap segmen plus ekspor target CSV.",
             ],
         )
 
@@ -1626,7 +1741,7 @@ with workspace_container("main_workspace"):
         valid["Risk"] = valid["Risk"].fillna(0)
         show_order = [c for c in ORDER if c in valid.index]
 
-        section_header("Kartu Persona Klaster (Layout 2x2)")
+        section_header("Kartu Persona Klaster")
         for row_start in range(0, len(show_order), 2):
             row_items = show_order[row_start : row_start + 2]
             cols = st.columns(len(row_items), gap="large")
@@ -1634,34 +1749,49 @@ with workspace_container("main_workspace"):
                 info, v = PERSONA[c], valid.loc[c]
                 modes = FDF[FDF["Cluster"] == c][CAT_COLS].mode().iloc[0]
                 delta = v["Churn"] - BASELINE
-                pill_text = "#0F172A" if COLOR[c] == GOLD else "#FFFFFF"
-                val_acc = GOLD_DEEP if COLOR[c] == GOLD else COLOR[c]
+                accent = COLOR[c]
+                pill_text = "#0A0C12" if accent in ["#F59E0B", "#FACC15", "#FDE047"] else "#FFFFFF"
+                svg_avatar = get_persona_illustration(info["persona"], info.get("internet_mode", str(modes["InternetService"])), accent, size=58)
+                arch_tag = segment_archetype_label(info["persona"])
+                bar_width = min(max(float(v["Churn"]), 3.0), 100.0)
                 with col:
                     render_html(
                         f"""
-                        <div class="persona-card" style="border-top: 5px solid {COLOR[c]};">
-                            <div class="persona-top">
-                                <h4>K{c} | {html.escape(info['persona'])}</h4>
-                                <span class="pill-tag" style="background:{COLOR[c]};color:{pill_text};">Prioritas {info['prioritas']}</span>
+                        <div class="persona-card" style="background:linear-gradient(155deg, {accent}1C 0%, rgba(16,20,30,0.92) 55%); border:1px solid {accent}55;">
+                            <div class="persona-header">
+                                {svg_avatar}
+                                <div class="persona-title-wrap">
+                                    <div class="persona-arch" style="color:{accent};">{html.escape(arch_tag)}</div>
+                                    <h4>K{c} | {html.escape(info['persona'])}</h4>
+                                </div>
+                                <span class="pill-tag" style="background:{accent};color:{pill_text};">Prioritas {info['prioritas']}</span>
+                            </div>
+                            <div class="risk-meter-wrap">
+                                <div class="risk-meter-top">
+                                    <span>Tingkat Risiko: <b style="color:{accent};">{html.escape(info['risiko'])}</b></span>
+                                    <span><b>{v['Churn']:.1f}%</b> ({delta:+.1f} pp vs baseline)</span>
+                                </div>
+                                <div class="risk-meter-track">
+                                    <div class="risk-meter-fill" style="width:{bar_width:.1f}%;background:{accent};"></div>
+                                </div>
                             </div>
                             <div class="persona-stats">
                                 <div>
-                                    <div class="pstat-label">Churn Rate</div>
-                                    <div class="pstat-val" style="color:{val_acc};">{v['Churn']:.1f}%</div>
-                                </div>
-                                <div>
                                     <div class="pstat-label">MRR at Risk</div>
-                                    <div class="pstat-val">{fmt_usd(v['Risk'])}</div>
+                                    <div class="pstat-val" style="color:{accent};">{fmt_usd(v['Risk'])}</div>
                                 </div>
                                 <div>
                                     <div class="pstat-label">Populasi</div>
-                                    <div class="pstat-val">{int(v['N']):,} <span style="font-size:0.74rem;color:#64748B;">({v['N']/len(FDF)*100:.0f}%)</span></div>
+                                    <div class="pstat-val">{int(v['N']):,} <span style="font-size:0.74rem;color:#94A3B8;">({v['N']/len(FDF)*100:.0f}%)</span></div>
+                                </div>
+                                <div>
+                                    <div class="pstat-label">Tenure / Tagihan</div>
+                                    <div class="pstat-val">{v['Tenure']:.0f} bln | ${v['Monthly']:.0f}</div>
                                 </div>
                             </div>
                             <ul class="persona-bullets">
-                                <li><b>Profil Numerik:</b> tenure {v['Tenure']:.1f} bln, tagihan ${v['Monthly']:.2f}/bln, {v['AddOns']:.1f} add-on ({delta:+.1f} pp vs baseline).</li>
-                                <li><b>Modus Dominan:</b> {html.escape(str(modes['Contract']))} | {html.escape(str(modes['InternetService']))} | {html.escape(str(modes['PaymentMethod']))}.</li>
-                                <li><b>Fokus Aksi:</b> {html.escape(shorten_strategy(info['strategi']))}</li>
+                                <li><b>Karakter Dominan:</b> {html.escape(str(modes['Contract']))} | {html.escape(str(modes['InternetService']))} | {html.escape(str(modes['PaymentMethod']))} ({v['AddOns']:.1f} add-on).</li>
+                                <li><b>Strategi:</b> {html.escape(shorten_strategy(info['strategi']))}</li>
                             </ul>
                         </div>
                         """
@@ -1680,10 +1810,10 @@ with workspace_container("main_workspace"):
                 go.Bar(
                     x=vplot["Segmen"],
                     y=vplot["Churn"],
-                    marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(color="#0F172A", width=0.7)),
+                    marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(width=0)),
                     text=vplot["Churn"].map(lambda v: f"{v:.1f}%"),
                     textposition="outside",
-                    textfont=dict(color=TEXT_DARK, size=11),
+                    textfont=dict(color=TEXT_MAIN, size=11),
                     customdata=np.stack([vplot["N"], vplot["Delta_BL"]], axis=-1),
                     hovertemplate=(
                         "<b>%{x}</b><br>"
@@ -1696,28 +1826,29 @@ with workspace_container("main_workspace"):
             )
             fig.add_hline(
                 y=BASELINE,
-                line_dash="dash",
-                line_color="#0F172A",
+                line_dash="dot",
+                line_color="rgba(248,250,252,0.55)",
                 annotation_text=f"Baseline {BASELINE:.1f}%",
-                annotation_font=dict(color="#0F172A"),
+                annotation_font=dict(color="#E2E8F0"),
             )
             fig.update_layout(
                 title="Churn Rate (%) per Segmen",
                 xaxis_title="",
                 yaxis_title="Churn Rate (%)",
                 yaxis_range=[0, max(float(vplot["Churn"].max()) * 1.24, 10)],
+                bargap=0.35,
             )
-            show(fig, 375, legend_top=False)
+            show(fig, 370, legend_top=False)
 
         with c2:
             fig = go.Figure(
                 go.Bar(
                     x=vplot["Segmen"],
                     y=vplot["Risk"],
-                    marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(color="#0F172A", width=0.7)),
+                    marker=dict(color=[COLOR[c] for c in vplot["Cluster"]], line=dict(width=0)),
                     text=vplot["Risk"].map(lambda v: f"${v:,.0f}"),
                     textposition="outside",
-                    textfont=dict(color=TEXT_DARK, size=11),
+                    textfont=dict(color=TEXT_MAIN, size=11),
                     customdata=np.stack([vplot["MRR"], vplot["Risk_Share"]], axis=-1),
                     hovertemplate=(
                         "<b>%{x}</b><br>"
@@ -1733,8 +1864,9 @@ with workspace_container("main_workspace"):
                 xaxis_title="",
                 yaxis_title="USD / Bulan",
                 yaxis_range=[0, max(float(vplot["Risk"].max()) * 1.24, 100)],
+                bargap=0.35,
             )
-            show(fig, 375, legend_top=False)
+            show(fig, 370, legend_top=False)
 
         section_header("Kurva Daya Tahan Kaplan-Meier Antar Segmen")
         fig = go.Figure()
@@ -1783,7 +1915,7 @@ with workspace_container("main_workspace"):
             yaxis_range=[0, 105],
             hovermode="x unified",
         )
-        show(fig, 415, legend_top=True)
+        show(fig, 410, legend_top=True)
 
         if FDF["Cluster"].nunique() >= 2:
             lr = multivariate_logrank_test(FDF["tenure"], FDF["Cluster"], FDF["Churn_Flag"])
@@ -1798,15 +1930,15 @@ with workspace_container("main_workspace"):
                         "prefix": "",
                         "suffix": "",
                         "sub": f"df = {lr.degrees_of_freedom} | Perbedaan signifikan",
-                        "accent": "#EAB308",
+                        "accent": CRIMSON,
                         "badge": "SURVIVAL",
                     },
                     {
                         "label": "p-value Log-Rank",
                         "target": None,
                         "fallback_text": "< 1e-300" if lr.p_value == 0 else f"{lr.p_value:.2e}",
-                        "sub": "Kurva antar klaster berbeda nyata (alpha = 0,05)",
-                        "accent": "#0284C7",
+                        "sub": "Kurva antar segmen berbeda nyata (alpha = 0,05)",
+                        "accent": ORANGE,
                         "badge": "SIGNIFIKAN",
                     },
                     {
@@ -1816,11 +1948,11 @@ with workspace_container("main_workspace"):
                         "prefix": "",
                         "suffix": "%",
                         "sub": f"Dari total MRR berisiko berasal dari K{top_cluster}",
-                        "accent": "#EA580C",
+                        "accent": GOLD,
                         "badge": f"KLASTER K{top_cluster}",
                     },
                 ],
-                height=150,
+                height=148,
             )
 
         insight_bullets(
@@ -1846,7 +1978,7 @@ with workspace_container("main_workspace"):
                             mode="lines+markers",
                             name=LABEL[c],
                             line=dict(color=COLOR[c], width=3),
-                            marker=dict(size=9, color="#FFFFFF", line=dict(color=COLOR[c], width=2.5)),
+                            marker=dict(size=10, symbol=MARKER[c], color=COLOR[c]),
                             customdata=o_vals,
                             hovertemplate=(
                                 f"<b>{LABEL[c]}</b><br>"
@@ -1857,9 +1989,9 @@ with workspace_container("main_workspace"):
                             ),
                         )
                     )
-                fig.add_hline(y=0, line_dash="dash", line_color="#94A3B8")
+                fig.add_hline(y=0, line_dash="dot", line_color="rgba(255,255,255,0.28)")
                 fig.update_layout(title="Snake Plot (Z-Score Numerik)", xaxis_title="Fitur", yaxis_title="Z-Score (SD)")
-                show(fig, 375, legend_top=True)
+                show(fig, 370, legend_top=True)
 
             with c2:
                 samp = FDF.sample(min(len(FDF), 3000), random_state=42)
@@ -1874,7 +2006,7 @@ with workspace_container("main_workspace"):
                             y=sub_s["MonthlyCharges"],
                             mode="markers",
                             name=LABEL[c],
-                            marker=dict(size=6, opacity=0.65, color=COLOR[c], line=dict(color="rgba(15,23,42,0.22)", width=0.4)),
+                            marker=dict(size=6, symbol=MARKER[c], opacity=0.72, color=COLOR[c], line=dict(width=0)),
                             customdata=np.stack(
                                 [sub_s["customerID"], sub_s["Contract"], sub_s["InternetService"], sub_s["Churn"]],
                                 axis=-1,
@@ -1889,7 +2021,7 @@ with workspace_container("main_workspace"):
                         )
                     )
                 fig.update_layout(title=f"Scatter 2D (Sampel {len(samp):,})", xaxis_title="Tenure (Bln)", yaxis_title="MonthlyCharges ($)")
-                show(fig, 375, legend_top=True)
+                show(fig, 370, legend_top=True)
 
             st.markdown("**Tabel Probabilitas Bertahan per Milestone Waktu**")
             st.dataframe(
@@ -1919,49 +2051,126 @@ with workspace_container("main_workspace"):
         render_step_footer(
             1,
             3,
-            f"Prioritas utama terpusat pada {LABEL[top]}. Lanjut ke Simulator Jarak Huang untuk menguji profil pelanggan baru.",
+            f"Prioritas utama terpusat pada {LABEL[top]}. Lanjut ke Simulator Jarak untuk menebak segmen pelanggan baru.",
         )
 
-    # ------------------------------------------------------------------ TAHAP 04
+    # ------------------------------------------------------------------ TAHAP 04 (REDESIGN CLEAN & JELAS)
     else:
         stage_bullets(
-            "TAHAP 04 : KALKULATOR JARAK HUANG REAL-TIME",
+            "TAHAP 04 : SIMULATOR SEGMEN PELANGGAN BARU (JARAK HUANG)",
             [
-                "<b>Rumus:</b> <code>d(x, q) = Sum((z - q)^2) + gamma x Sum(delta)</code> memakai parameter z-score pelatihan.",
-                "<b>Pemecahan Visual:</b> Batang <b>Abu-abu</b> = jarak numerik, batang <b>Kuning</b> = penalti ketidakcocokan kategorik.",
-                "<b>Eksperimen Gamma:</b> Geser slider gamma untuk melihat pengaruh bobot kategorik tanpa mengubah prototipe.",
+                "<b>Intinya:</b> Masukkan profil 1 pelanggan baru, lalu sistem langsung menentukan dia masuk segmen mana dan apa aksi retensinya.",
+                "<b>Cara Kerja:</b> Sistem menghitung <b>Jarak Huang</b> (jarak angka + penalti beda kategori) ke 4 prototipe. <b>Jarak terpendek = segmen paling mirip.</b>",
             ],
         )
 
-        left, right = st.columns([1, 1.55], gap="large")
+        # Langkah 1: Pilih contoh cepat (Preset) atau isi manual
+        section_header("Langkah 1: Pilih Contoh Cepat atau Atur Profil Pelanggan")
+        p1, p2, p3 = st.columns(3, gap="small")
+        p1.button(
+            "Contoh: Baru Fiber Rawan",
+            key="preset_risk",
+            type="secondary",
+            use_container_width=True,
+            on_click=apply_sim_preset,
+            args=(
+                {
+                    "sim_internet": "Fiber optic",
+                    "sim_tenure": 4,
+                    "sim_monthly": 89.5,
+                    "sim_addons": 1,
+                    "sim_senior": "No",
+                    "sim_partner": "No",
+                    "sim_dependents": "No",
+                    "sim_paperless": "Yes",
+                    "sim_contract": "Month-to-month",
+                    "sim_payment": "Electronic check",
+                },
+            ),
+        )
+        p2.button(
+            "Contoh: Baru Hemat Non-Internet",
+            key="preset_hemat",
+            type="secondary",
+            use_container_width=True,
+            on_click=apply_sim_preset,
+            args=(
+                {
+                    "sim_internet": "No",
+                    "sim_tenure": 6,
+                    "sim_monthly": 20.5,
+                    "sim_addons": 0,
+                    "sim_senior": "No",
+                    "sim_partner": "No",
+                    "sim_dependents": "No",
+                    "sim_paperless": "No",
+                    "sim_contract": "Month-to-month",
+                    "sim_payment": "Mailed check",
+                },
+            ),
+        )
+        p3.button(
+            "Contoh: Pelanggan Loyal VIP",
+            key="preset_vip",
+            type="secondary",
+            use_container_width=True,
+            on_click=apply_sim_preset,
+            args=(
+                {
+                    "sim_internet": "Fiber optic",
+                    "sim_tenure": 62,
+                    "sim_monthly": 96.0,
+                    "sim_addons": 5,
+                    "sim_senior": "No",
+                    "sim_partner": "Yes",
+                    "sim_dependents": "No",
+                    "sim_paperless": "Yes",
+                    "sim_contract": "Two year",
+                    "sim_payment": "Credit card (automatic)",
+                },
+            ),
+        )
+
         opsi = {c: sorted(DF[c].unique()) for c in CAT_COLS}
-        with left:
-            section_header("Input Profil Pelanggan")
-            internet = st.selectbox(
-                "InternetService", opsi["InternetService"], index=opsi["InternetService"].index("Fiber optic")
-            )
-            tenure = st.slider("tenure (bulan)", 0, 72, 5)
-            monthly = st.slider("MonthlyCharges ($)", 18.0, 120.0, 85.0, step=0.05)
-            if internet == "No":
-                st.slider("Total_AddOns", 0, 6, 0, disabled=True, key="addons_locked")
-                addons = 0
-                st.caption("TERKUNCI: 0 add-on karena tanpa layanan internet.")
-                if monthly > 30.0:
-                    st.warning("Catatan: pelanggan tanpa internet umumnya bertagihan $18 sampai $27/bln.")
-            else:
-                addons = st.slider("Total_AddOns", 0, 6, 1, key="addons_free")
+        with workspace_container("sim_form"):
+            f1, f2, f3 = st.columns(3, gap="large")
+            with f1:
+                st.markdown("**1. Data Pemakaian (Numerik)**")
+                tenure = st.slider("Lama Langganan (bulan)", 0, 72, key="sim_tenure")
+                monthly = st.slider("Tagihan Bulanan ($)", 18.0, 120.0, step=0.5, key="sim_monthly")
+                internet_cur = st.session_state["sim_internet"]
+                if internet_cur == "No":
+                    st.slider("Jumlah Add-Ons", 0, 6, 0, disabled=True, key="addons_locked_ui")
+                    addons = 0
+                    st.caption("Terkunci di 0 karena tanpa internet.")
+                else:
+                    addons = st.slider("Jumlah Add-Ons", 0, 6, key="sim_addons")
+            with f2:
+                st.markdown("**2. Paket & Pembayaran**")
+                internet = st.selectbox("InternetService", opsi["InternetService"], key="sim_internet")
+                if internet == "No":
+                    addons = 0
+                contract = st.selectbox("Contract", opsi["Contract"], key="sim_contract")
+                payment = st.selectbox("PaymentMethod", opsi["PaymentMethod"], key="sim_payment")
+                if internet == "No" and monthly > 30.0:
+                    st.warning("Info: pelanggan tanpa internet umumnya bertagihan $18 sampai $27/bln.")
+            with f3:
+                st.markdown("**3. Profil Demografi**")
+                c_a, c_b = st.columns(2)
+                senior = c_a.selectbox("SeniorCitizen", opsi["SeniorCitizen"], key="sim_senior")
+                partner = c_b.selectbox("Partner", opsi["Partner"], key="sim_partner")
+                dependents = c_a.selectbox("Dependents", opsi["Dependents"], key="sim_dependents")
+                paperless = c_b.selectbox("PaperlessBilling", opsi["PaperlessBilling"], key="sim_paperless")
+                gamma = st.slider(
+                    "Bobot Kategori (Gamma)",
+                    0.0,
+                    3.0,
+                    step=0.05,
+                    key="sim_gamma",
+                    help="0 = hanya angka, 0.5 = seimbang (default model), >1 = makin dominan kategori.",
+                )
 
-            a, b = st.columns(2)
-            senior = a.selectbox("SeniorCitizen", opsi["SeniorCitizen"])
-            partner = b.selectbox("Partner", opsi["Partner"])
-            dependents = a.selectbox("Dependents", opsi["Dependents"])
-            paperless = b.selectbox("PaperlessBilling", opsi["PaperlessBilling"], index=opsi["PaperlessBilling"].index("Yes"))
-            contract = st.selectbox("Contract", opsi["Contract"], index=opsi["Contract"].index("Month-to-month"))
-            payment = st.selectbox(
-                "PaymentMethod", opsi["PaymentMethod"], index=opsi["PaymentMethod"].index("Electronic check")
-            )
-            gamma = st.slider("Bobot Gamma Simulasi", 0.0, 3.0, float(ART["final_gamma"]), step=0.05)
-
+        # Hitung Jarak Huang
         inp_num = {"tenure": tenure, "MonthlyCharges": monthly, "Total_AddOns": addons}
         inp_cat = {
             "SeniorCitizen": senior,
@@ -1978,6 +2187,7 @@ with workspace_container("main_workspace"):
 
         mism = (CENT_CAT != x_cat).astype(int)
         mism_count = mism.sum(axis=1)
+        match_count = len(CAT_COLS) - mism_count
         d_num = ((CENT_Z - x_z) ** 2).sum(axis=1)
         d_cat = gamma * mism_count
         d_tot = d_num + d_cat
@@ -1985,159 +2195,164 @@ with workspace_container("main_workspace"):
         win_final = int(np.argmin(d_num + float(ART["final_gamma"]) * mism_count))
         info = PERSONA[win]
         hist_churn = DF.loc[DF["Cluster"] == win, "Churn_Flag"].mean() * 100
+        win_accent = COLOR[win]
+        win_pill_txt = "#0A0C12" if win_accent in ["#F59E0B", "#FACC15", "#FDE047"] else "#FFFFFF"
+        win_svg = get_persona_illustration(info["persona"], info.get("internet_mode", internet), win_accent, size=68)
 
-        with right:
-            section_header("Hasil Klasifikasi & Pemecahan Jarak")
-            render_animated_kpis(
-                [
-                    {
-                        "label": "Jarak Terkecil",
-                        "target": round(float(d_tot[win]), 4),
-                        "decimals": 4,
-                        "prefix": "",
-                        "suffix": "",
-                        "sub": f"Num {d_num[win]:.3f} + Kat {d_cat[win]:.3f}",
-                        "accent": COLOR[win],
-                        "badge": f"KLASTER K{win}",
-                    },
-                    {
-                        "label": "Churn Segmen",
-                        "target": round(float(hist_churn), 1),
-                        "decimals": 1,
-                        "prefix": "",
-                        "suffix": "%",
-                        "sub": f"Baseline {BASELINE:.1f}%",
-                        "accent": GOLD if hist_churn >= BASELINE else "#0284C7",
-                        "badge": info["risiko"].upper(),
-                    },
-                    {
-                        "label": "Beda Kategorik",
-                        "target": int(mism_count[win]),
-                        "decimals": 0,
-                        "prefix": "",
-                        "suffix": f" / {len(CAT_COLS)}",
-                        "sub": f"Bobot gamma = {gamma:.2f}",
-                        "accent": GRAY_NEUTRAL,
-                        "badge": "SUM(DELTA)",
-                    },
-                ],
-                height=150,
-            )
-
-            pill_text_win = "#0F172A" if COLOR[win] == GOLD else "#FFFFFF"
-            render_html(
-                f"""
-                <div class="persona-card" style="border-left: 6px solid {COLOR[win]}; margin-bottom: 14px;">
-                    <div class="persona-top">
-                        <h4>Segmen Terdekat: K{win} | {html.escape(info['persona'])}</h4>
-                        <span class="pill-tag" style="background:{COLOR[win]};color:{pill_text_win};">Prioritas {info['prioritas']}</span>
-                    </div>
-                    <ul class="persona-bullets">
-                        <li><b>Aksi Retensi:</b> {html.escape(shorten_strategy(info['strategi']))}</li>
-                    </ul>
+        # Langkah 2: Jawaban Inti (1 Kartu Verdict Jelas + 3 KPI Ringkas)
+        section_header("Langkah 2: Hasil Prediksi Segmen & Rekomendasi Aksi")
+        render_html(
+            f"""
+            <div class="verdict-card" style="background:linear-gradient(135deg, {win_accent}22 0%, rgba(16,20,30,0.92) 60%); border:1px solid {win_accent}66;">
+                {win_svg}
+                <div class="verdict-main">
+                    <div class="verdict-kicker" style="color:{win_accent};">PELANGGAN INI PALING MIRIP DENGAN SEGMEN</div>
+                    <div class="verdict-title">K{win} | {html.escape(info['persona'])}</div>
+                    <p class="verdict-action"><b style="color:{win_accent};">Aksi Disarankan:</b> {html.escape(shorten_strategy(info['strategi']))}</p>
                 </div>
-                """
-            )
+                <span class="pill-tag" style="background:{win_accent};color:{win_pill_txt};font-size:0.76rem;padding:6px 14px;">Prioritas {info['prioritas']} | {html.escape(info['risiko'])}</span>
+            </div>
+            """
+        )
 
-            if win != win_final:
-                arah = "besar" if gamma > ART["final_gamma"] else "kecil"
-                dominan = "kategorik" if gamma > ART["final_gamma"] else "numerik"
-                st.warning(
-                    f"Segmen bergeser dari K{win_final} (gamma = {ART['final_gamma']}) ke K{win} karena gamma lebih {arah} "
-                    f"(komponen {dominan} lebih dominan)."
-                )
-
-            dist = pd.DataFrame(
+        render_animated_kpis(
+            [
                 {
-                    "Segmen": [LABEL[c] for c in range(len(d_tot))],
-                    "Numerik": d_num,
-                    "Kategorik": d_cat,
-                    "Total": d_tot,
-                    "Mismatch": mism_count,
-                }
-            ).sort_values("Total", ascending=False)
+                    "label": "Risiko Churn Segmen Ini",
+                    "target": round(float(hist_churn), 1),
+                    "decimals": 1,
+                    "prefix": "",
+                    "suffix": "%",
+                    "sub": f"Baseline keseluruhan {BASELINE:.1f}%",
+                    "accent": win_accent,
+                    "badge": info["risiko"].upper(),
+                },
+                {
+                    "label": "Jarak Terdekat (Menang)",
+                    "target": round(float(d_tot[win]), 3),
+                    "decimals": 3,
+                    "prefix": "",
+                    "suffix": "",
+                    "sub": f"Angka {d_num[win]:.2f} + Kategori {d_cat[win]:.2f}",
+                    "accent": GOLD,
+                    "badge": f"KLASTER K{win}",
+                },
+                {
+                    "label": "Kecocokan Kategori",
+                    "target": int(match_count[win]),
+                    "decimals": 0,
+                    "prefix": "",
+                    "suffix": f" / {len(CAT_COLS)}",
+                    "sub": f"{int(mism_count[win])} atribut berbeda (gamma = {gamma:.2f})",
+                    "accent": ORANGE,
+                    "badge": "COCOK",
+                },
+            ],
+            height=148,
+        )
 
-            fig = go.Figure()
-            fig.add_trace(
-                go.Bar(
-                    y=dist["Segmen"],
-                    x=dist["Numerik"],
-                    orientation="h",
-                    name="Numerik: Sum((z - q)^2)",
-                    marker=dict(color=GRAY_NEUTRAL, line=dict(color="#0F172A", width=0.6)),
-                    customdata=np.stack([dist["Total"], dist["Kategorik"]], axis=-1),
-                    hovertemplate=(
-                        "<b>%{y}</b><br>"
-                        "Numerik: <b>%{x:.4f}</b><br>"
-                        "Kategorik: %{customdata[1]:.4f}<br>"
-                        "Total Jarak: <b>%{customdata[0]:.4f}</b>"
-                        "<extra></extra>"
-                    ),
-                )
+        if win != win_final:
+            arah = "besar" if gamma > ART["final_gamma"] else "kecil"
+            dominan = "kategorik" if gamma > ART["final_gamma"] else "numerik"
+            st.warning(
+                f"Dengan gamma = {gamma:.2f}, hasil bergeser dari K{win_final} (gamma default {ART['final_gamma']}) "
+                f"ke K{win} karena komponen {dominan} diberi bobot lebih {arah}."
             )
-            fig.add_trace(
-                go.Bar(
-                    y=dist["Segmen"],
-                    x=dist["Kategorik"],
-                    orientation="h",
-                    name=f"Kategorik: gamma x Sum(delta) [{gamma:.2f}]",
-                    marker=dict(color=GOLD, line=dict(color="#0F172A", width=0.6)),
-                    text=dist["Total"].map(lambda v: f"Total {v:.3f}"),
-                    textposition="outside",
-                    textfont=dict(color=TEXT_DARK, size=11),
-                    customdata=np.stack([dist["Total"], dist["Mismatch"]], axis=-1),
-                    hovertemplate=(
-                        "<b>%{y}</b><br>"
-                        "Kategorik: <b>%{x:.4f}</b><br>"
-                        "Beda Atribut: %{customdata[1]} / 7<br>"
-                        "Total Jarak: <b>%{customdata[0]:.4f}</b>"
-                        "<extra></extra>"
-                    ),
-                )
-            )
-            fig.update_xaxes(range=[0, max(float(d_tot.max()) * 1.28, 1.0)])
-            fig.update_layout(
-                barmode="stack",
-                title="Jarak Huang ke Setiap Prototipe (Makin Pendek Makin Dekat)",
-                xaxis_title="Nilai Jarak Huang",
-            )
-            show(fig, 355, legend_top=True)
 
-            with st.expander(f"Lihat Rincian Perhitungan Atribut terhadap Prototipe K{win}"):
-                t_cat, t_num = st.columns(2, gap="medium")
-                with t_cat:
-                    tr = pd.DataFrame(
-                        {
-                            "Atribut": CAT_COLS,
-                            "Input": x_cat,
-                            f"K{win}": CENT_CAT[win],
-                            "delta": mism[win],
-                            "Status": np.where(mism[win] == 0, "COCOK", "BEDA"),
-                        }
-                    )
-                    st.markdown("**Atribut Kategorik**")
-                    st.dataframe(tr, width="stretch", hide_index=True)
-                with t_num:
-                    nz = pd.DataFrame(
-                        {
-                            "Fitur": NUM_COLS,
-                            "Input": x_num,
-                            "z": x_z,
-                            f"q_K{win}": CENT_Z[win] * NUM_STDS.values + NUM_MEANS.values,
-                            "(z-q)^2": (x_z - CENT_Z[win]) ** 2,
-                        }
-                    )
-                    st.markdown("**Atribut Numerik**")
-                    st.dataframe(
-                        nz.style.format({c: "{:.3f}" for c in nz.columns if c != "Fitur"}),
-                        width="stretch",
-                        hide_index=True,
-                    )
+        # Langkah 3: Penjelasan Visual Mengapa Menang
+        section_header("Langkah 3: Kenapa Masuk Segmen Ini? (Perbandingan Jarak ke 4 Prototipe)")
+        dist = pd.DataFrame(
+            {
+                "Cluster": list(range(len(d_tot))),
+                "Segmen": [LABEL[c] for c in range(len(d_tot))],
+                "Numerik": d_num,
+                "Kategorik": d_cat,
+                "Total": d_tot,
+                "Mismatch": mism_count,
+                "Match": match_count,
+            }
+        ).sort_values("Total", ascending=False)
+
+        fig = go.Figure()
+        fig.add_trace(
+            go.Bar(
+                y=dist["Segmen"],
+                x=dist["Numerik"],
+                orientation="h",
+                name="Jarak Angka (tenure, tagihan, add-ons)",
+                marker=dict(color=ORANGE, line=dict(width=0)),
+                customdata=np.stack([dist["Total"], dist["Kategorik"]], axis=-1),
+                hovertemplate=(
+                    "<b>%{y}</b><br>"
+                    "Jarak Angka: <b>%{x:.3f}</b><br>"
+                    "Jarak Kategori: %{customdata[1]:.3f}<br>"
+                    "Total Jarak: <b>%{customdata[0]:.3f}</b>"
+                    "<extra></extra>"
+                ),
+            )
+        )
+        fig.add_trace(
+            go.Bar(
+                y=dist["Segmen"],
+                x=dist["Kategorik"],
+                orientation="h",
+                name=f"Penalti Beda Kategori (gamma = {gamma:.2f})",
+                marker=dict(color=GOLD, line=dict(width=0)),
+                text=dist.apply(lambda r: f"Total {r['Total']:.2f}  {'<-- TERDEKAT' if r['Cluster'] == win else ''}", axis=1),
+                textposition="outside",
+                textfont=dict(color=TEXT_MAIN, size=11),
+                customdata=np.stack([dist["Total"], dist["Match"], dist["Mismatch"]], axis=-1),
+                hovertemplate=(
+                    "<b>%{y}</b><br>"
+                    "Penalti Kategori: <b>%{x:.3f}</b><br>"
+                    "Cocok: %{customdata[1]} dari 7 (beda %{customdata[2]})<br>"
+                    "Total Jarak: <b>%{customdata[0]:.3f}</b>"
+                    "<extra></extra>"
+                ),
+            )
+        )
+        fig.update_xaxes(range=[0, max(float(d_tot.max()) * 1.38, 1.0)])
+        fig.update_layout(
+            barmode="stack",
+            bargap=0.32,
+            title="Batang Paling Pendek = Prototipe Paling Mirip dengan Pelanggan Baru",
+            xaxis_title="Total Jarak Huang (Makin Kecil Makin Mirip)",
+        )
+        show(fig, 345, legend_top=True)
+
+        with st.expander(f"Lihat Detail Hitungan Rumus Huang ke Prototipe K{win}"):
+            t_cat, t_num = st.columns(2, gap="large")
+            with t_cat:
+                tr = pd.DataFrame(
+                    {
+                        "Atribut": CAT_COLS,
+                        "Input": x_cat,
+                        f"Prototipe K{win}": CENT_CAT[win],
+                        "Status": np.where(mism[win] == 0, "Cocok (0)", "Beda (1)"),
+                    }
+                )
+                st.markdown("**Pencocokan 7 Atribut Kategorik**")
+                st.dataframe(tr, width="stretch", hide_index=True)
+            with t_num:
+                nz = pd.DataFrame(
+                    {
+                        "Fitur": NUM_COLS,
+                        "Input": x_num,
+                        f"Rata-rata K{win}": CENT_Z[win] * NUM_STDS.values + NUM_MEANS.values,
+                        "Jarak (z-q)^2": (x_z - CENT_Z[win]) ** 2,
+                    }
+                )
+                st.markdown("**Jarak 3 Fitur Numerik (Terstandar)**")
+                st.dataframe(
+                    nz.style.format({c: "{:.2f}" for c in nz.columns if c != "Fitur"}),
+                    width="stretch",
+                    hide_index=True,
+                )
 
         render_step_footer(
             2,
             None,
-            "Simulasi selesai. Anda dapat kembali ke tahap sebelumnya atau ubah profil pelanggan di kiri untuk menguji skenario lain.",
+            "Simulasi selesai. Klik salah satu tombol contoh cepat di atas atau ubah profil untuk melihat perubahan segmen secara langsung.",
         )
 
 
@@ -2147,8 +2362,8 @@ with workspace_container("main_workspace"):
 render_html(
     """
     <div class="footer-bar">
-        <div><strong>Telco Customer Churn Intelligence</strong> | Tugas Mata Kuliah Data Mining, Departemen Statistika FSAD ITS</div>
-        <div>Disusun oleh <strong>Baiq Bening Rahmadiani (5003241094)</strong></div>
+        <div><strong>Telco Customer Churn Intelligence</strong> | Data Mining and Visualization</div>
+        <div><strong>Baiq Bening Rahmadiani (5003241094)</strong></div>
     </div>
     """
 )
